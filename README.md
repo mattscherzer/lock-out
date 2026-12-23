@@ -56,7 +56,7 @@ police CSV -> fetch -> audit -> clean -> model -> lookup_schema_v1.json -> front
 1. `lockout.cli.fetch` downloads `Fahrraddiebstahl.csv` from `polizei-berlin.eu` (excluded from Git). A download under 1 MB is discarded. If the download fails, the cached CSV is used for up to 21 days (the age is kept in `data/raw/.fetched_at`); after that the command fails.
 2. `lockout.cli.build_lookup` cleans the CSV, scores the model on two backtest folds, prints the results, and writes `data/processed/lookup_schema_v1.json` only if it matches `schemas/lookup_v1.schema.json` and holds no NaN or infinity. It exits without writing if the cleaned CSV, complete up to 14 days before its latest report, ends before the last backtest fold (29 Sep 2026).
 3. `lockout.cli.build_public` copies the lookup to `frontend/public/` and writes `areas.geojson`, the 542 polygons simplified to about 15 m.
-4. A weekly GitHub Action (`.github/workflows/refresh_data.yaml`) fetches, audits, rebuilds the lookup and its frontend copy, schema-checks, then opens a PR; it never pushes to `main`.
+4. A weekly GitHub Action (`.github/workflows/refresh_data.yaml`) fetches, audits, rebuilds the lookup and its frontend copy, schema-checks, then opens a PR; `main` is protected, so it never pushes.
 
 **Frontend.** React + TypeScript (strict) + Vite + Tailwind + Leaflet in `frontend/`. It loads `lookup_schema_v1.json`, `areas.geojson` and, for place search, `gazetteer.json` and `gazetteer_streets.json` from `frontend/public/`, and draws the 542 areas on an OpenStreetMap basemap. Place search is optional: without the gazetteer, area-name search still works.
 
@@ -176,7 +176,7 @@ The GitHub Actions workflow `.github/workflows/refresh_data.yaml` runs every Mon
 1. Restores the last known good `fahrraddiebstahl.csv` from the GitHub Actions cache.
 2. Runs `uv run python -m lockout.cli.fetch` to pull fresh data from `polizei-berlin.eu` (or retain the cached copy if the portal is down).
 3. Runs `lockout.cli.audit`, then `lockout.cli.build_lookup` and `lockout.cli.build_public` to regenerate the lookup and its frontend copy.
-4. Checks the lookup against the schema and opens a pull request when the lookup or the area polygons changed. A manual run with **Dry run** ticked opens the PR even without a data change, to test this path; close that PR without merging.
+4. Checks the lookup against the schema and opens a pull request when the lookup or the area polygons changed; `main` is branch-protected, so a direct push is not possible. The bot's PR does not start the required `pytest` check: close and reopen it (or use **Update branch** when offered) before merging. A manual run with **Dry run** ticked opens the PR even without a data change, to test this path; close that PR without merging.
 
 ---
 
