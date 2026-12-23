@@ -8,8 +8,7 @@ import type { Gazetteer } from "../data/files.ts";
 import { loadStreets, type AppData } from "../data/load.ts";
 import { buildAreaFinder } from "../domain/areaAt.ts";
 import { AreaMap, type AreaMapHandle } from "../map/AreaMap.tsx";
-import { Legend } from "../map/Legend.tsx";
-import { LegendMenu } from "../map/LegendMenu.tsx";
+import { Legend, LegendMenu } from "../map/Legend.tsx";
 import { useLegendTight } from "../map/useLegendTight.ts";
 import { AreaSearch, type AreaSearchHandle } from "../search/AreaSearch.tsx";
 import { LocateIcon } from "../search/LocateIcon.tsx";
@@ -158,28 +157,24 @@ export function App({ lookup, areas, gazetteer }: AppData) {
           }}
         />
       </div>
-      <div>
-        <AreaAnswer
-          ref={answer}
-          record={record}
-          areaId={state.selected}
-          lookup={lookup}
-          open={state.selected !== null && state.cardOpen}
-          onAbout={() => setAboutOpen(true)}
-          onClose={() => {
-            dispatch({ type: "closeCard" });
-            // desktop: back to the field, which shows the still-selected area. Not on a phone: focusing opens the full-screen search and hides the map.
-            if (!phone()) search.current?.focus();
-          }}
-        />
-      </div>
-      <div>
-        <About
-          attribution={lookup.metadata.attribution}
-          open={aboutOpen}
-          onClose={() => setAboutOpen(false)}
-        />
-      </div>
+      <AreaAnswer
+        ref={answer}
+        record={record}
+        areaId={state.selected}
+        lookup={lookup}
+        open={state.selected !== null && state.cardOpen}
+        onAbout={() => setAboutOpen(true)}
+        onClose={() => {
+          dispatch({ type: "closeCard" });
+          // desktop: back to the field, which shows the still-selected area. Not on a phone: focusing opens the full-screen search and hides the map.
+          if (!phone()) search.current?.focus();
+        }}
+      />
+      <About
+        attribution={lookup.metadata.attribution}
+        open={aboutOpen}
+        onClose={() => setAboutOpen(false)}
+      />
     </>
   );
 }

@@ -30,11 +30,10 @@ const CLASS: Record<Kind, string> = {
   limited: "stroke-risk-no-data",
 };
 
-const root = () => document.documentElement;
-export const token = (name: string) => getComputedStyle(root()).getPropertyValue(name).trim();
+export const token = (name: string) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 export const num = (name: string) => parseFloat(token(name));
-const dark = () => root().dataset.theme === "dark";
-const restOpacity = () => num(dark() ? "--map-fill-dark" : "--map-fill-light");
+const restOpacity = () => num("--map-fill-light");
 const liftedOpacity = () =>
   Math.min(restOpacity() + num("--map-fill-boost"), num("--map-fill-max"));
 
@@ -46,7 +45,7 @@ export function areaStyle(kind: Kind, emphasis: Emphasis): L.PathOptions {
     fillOpacity: limited ? 1 : emphasis === "rest" ? restOpacity() : liftedOpacity(),
     // an attribute: url(#id) in CSS resolves against the stylesheet in some Safari versions
     fillColor: limited ? `url(#${emphasis === "rest" ? HATCH_ID : HATCH_LIFTED_ID})` : undefined,
-    opacity: num(dark() ? "--map-stroke-dark" : "--map-stroke-light"),
+    opacity: num("--map-stroke-light"),
     weight: emphasis === "selected" ? WEIGHT_SELECTED : WEIGHT_REST,
     dashArray: limited ? token("--dash-limited") : undefined,
     lineJoin: "miter",
@@ -54,8 +53,13 @@ export function areaStyle(kind: Kind, emphasis: Emphasis): L.PathOptions {
   };
 }
 
+// reading the tokens costs a style recalculation, so each kind and emphasis is worked out once per map
+export function styleCache(): typeof areaStyle {
+  const made: Record<string, L.PathOptions> = {};
+  return (kind, emphasis) => (made[`${kind} ${emphasis}`] ??= areaStyle(kind, emphasis));
+}
+
 // the renderer's <svg> only exists once it is on the map
-// shortcut: the lifted opacity is read once, so a runtime theme switch leaves the hatch stale; re-run if a theme toggle is added.
 export function addHatch(renderer: L.SVG) {
   renderer.on("add", () => {
     const pitch = num("--hatch-pitch");

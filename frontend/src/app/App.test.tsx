@@ -71,22 +71,6 @@ it("a click on the map closes the open search list", () => {
   expect(screen.queryByRole("option")).toBeNull();
 });
 
-it("the map button finds the area, shows a persistent dot and switches its label", async () => {
-  cleanup();
-  vi.stubGlobal("navigator", {
-    geolocation: {
-      getCurrentPosition: (ok: PositionCallback) =>
-        ok({ coords: { latitude: 52.05, longitude: 13.05 } } as GeolocationPosition),
-    },
-  });
-  render(<App lookup={lookup} areas={areas} gazetteer={null} />);
-  expect(document.querySelector(".my-location")).toBeNull();
-  await act(async () => void fireEvent.click(screen.getByLabelText("Show my location")));
-  expect(card().hasAttribute("data-open")).toBe(true);
-  expect(document.querySelector(".my-location")).not.toBeNull();
-  expect(screen.getByLabelText("Show my location again")).toBeTruthy();
-});
-
 const locateStub = (permission?: "denied") => {
   vi.stubGlobal("navigator", {
     geolocation: {
@@ -100,6 +84,15 @@ const locateStub = (permission?: "denied") => {
   cleanup();
   render(<App lookup={lookup} areas={areas} gazetteer={null} />);
 };
+
+it("the map button finds the area, shows a persistent dot and switches its label", async () => {
+  locateStub();
+  expect(document.querySelector(".my-location")).toBeNull();
+  await act(async () => void fireEvent.click(screen.getByLabelText("Show my location")));
+  expect(card().hasAttribute("data-open")).toBe(true);
+  expect(document.querySelector(".my-location")).not.toBeNull();
+  expect(screen.getByLabelText("Show my location again")).toBeTruthy();
+});
 
 it("the map button answers the Space key", async () => {
   locateStub();

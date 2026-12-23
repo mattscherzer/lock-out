@@ -4,21 +4,22 @@ import { useEffect, useEffectEvent, useImperativeHandle, useRef, type Ref } from
 import { kindOf } from "../domain/kind.ts";
 import type { Lookup } from "../domain/lookup.ts";
 import { STRINGS } from "../strings.ts";
-import { addHatch, areaStyle, emphasisOf, num } from "./mapStyle.ts";
+import { addHatch, emphasisOf, num, styleCache } from "./mapStyle.ts";
 import { tintBasemap } from "./tint.ts";
 
 const BERLIN_CENTRE: L.LatLngTuple = [52.52, 13.405];
 const START_ZOOM = 11;
-const PIN_RADIUS = 7;
-const PIN_RING_WEIGHT = 3;
 const ME_PANE = "me";
 const ME_PANE_Z = 450; // above the areas, whose selected one is brought to front
-const ME_RADIUS = 8;
-const ME_RING_WEIGHT = 3;
+const PIN = { radius: 7, weight: 3, className: "search-pin" };
+const ME = { radius: 8, weight: 3, className: "my-location", pane: ME_PANE };
 
 // a hover tooltip would stay open after the map moves
 const closeTooltips = (polygons: Record<string, L.Polygon>) =>
   Object.values(polygons).forEach((polygon) => polygon.closeTooltip());
+
+const placeDot = (map: L.Map, at: L.LatLngTuple, style: L.CircleMarkerOptions) =>
+  L.circleMarker(at, { ...style, fillOpacity: 1, interactive: false }).addTo(map);
 
 export type AreaMapHandle = { flyTo: (id: string) => void };
 
@@ -45,9 +46,10 @@ export function AreaMap(props: Props) {
   const hovered = useRef<string | null>(null);
   const opened = useRef<string | null>(null);
   const touched = useRef<(string | null)[]>([]);
+  const styles = useRef(styleCache());
   const restyle = useEffectEvent((id: string) =>
     polygons.current[id].setStyle(
-      areaStyle(
+      styles.current(
         kindOf(lookup.areas[id]),
         emphasisOf(id, { active, highlighted, hovered: hovered.current }),
       ),
@@ -83,25 +85,21 @@ export function AreaMap(props: Props) {
     const byId: Record<string, L.Polygon> = {};
     polygons.current = byId;
     const layer = L.geoJSON(areas, {
-      style: (feature) => areaStyle(kindOf(lookup.areas[feature!.properties.id as string]), "rest"),
+      style: (feature) =>
+        styles.current(kindOf(lookup.areas[feature!.properties.id as string]), "rest"),
       onEachFeature: (feature, polygon) => {
         const id = feature.properties.id as string;
         const area = lookup.areas[id];
-        // element, not a string: Leaflet would parse a string as HTML
-        const label = Object.assign(document.createElement("span"), {
-          textContent: `${area.name} (${area.bzr_name})`,
-        });
-        polygon.bindTooltip(label, { className: "body-md" });
         byId[id] = polygon as L.Polygon;
         polygon.on("click", () => select(id));
-        polygon.on("mouseover", () => {
-          hovered.current = id;
+        polygon.on("mouseover mouseout", ({ type }) => {
+          hovered.current = type === "mouseover" ? id : null;
           restyle(id);
         });
-        polygon.on("mouseout", () => {
-          hovered.current = null;
-          restyle(id);
-        });
+        // element, not a string: Leaflet would parse a string as HTML
+        const label = document.createElement("span");
+        label.textContent = `${area.name} (${area.bzr_name})`;
+        polygon.bindTooltip(label, { className: "body-md" });
       },
     }).addTo(m);
     m.fitBounds(layer.getBounds());
@@ -129,33 +127,18 @@ export function AreaMap(props: Props) {
 
   useEffect(() => {
     if (!pin) return;
-    const marker = L.circleMarker(pin.ll, {
-      radius: PIN_RADIUS,
-      weight: PIN_RING_WEIGHT,
-      className: "search-pin",
-      fillOpacity: 1,
-      interactive: false,
-    })
-      .bindTooltip(pin.label, { permanent: true, direction: "top", className: "body-md" })
-      .addTo(map.current!);
-    return () => {
-      marker.remove();
-    };
+    const marker = placeDot(map.current!, pin.ll, PIN).bindTooltip(pin.label, {
+      permanent: true,
+      direction: "top",
+      className: "body-md",
+    });
+    return () => void marker.remove();
   }, [pin]);
 
   useEffect(() => {
     if (!position) return;
-    const dot = L.circleMarker(position, {
-      pane: ME_PANE,
-      radius: ME_RADIUS,
-      weight: ME_RING_WEIGHT,
-      className: "my-location",
-      fillOpacity: 1,
-      interactive: false,
-    }).addTo(map.current!);
-    return () => {
-      dot.remove();
-    };
+    const dot = placeDot(map.current!, position, ME);
+    return () => void dot.remove();
   }, [position]);
 
   useImperativeHandle(ref, () => ({

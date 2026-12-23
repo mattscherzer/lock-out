@@ -9,7 +9,7 @@ const hex = (name: string) => {
 // WebKit applies url(#svg-filter) to HTML elements unreliably; every iOS browser is WebKit, so Chrome and Firefox on iOS count.
 export const isSafari = (ua = navigator.userAgent) => /^((?!chrome|android).)*safari/i.test(ua);
 
-// shortcut: tokens read once, not re-run on a theme switch; 50% blend keeps streets legible, not the token's 100%.
+// a full blend would make the streets hard to read
 const STRENGTH = 0.5;
 const SAFARI_FILTER = "grayscale(0.5) sepia(0.1) brightness(1.05)";
 

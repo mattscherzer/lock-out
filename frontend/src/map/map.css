@@ -103,13 +103,8 @@
   border-radius: var(--radius-sm);
 }
 
-/* the pin's tokens: the basemap is not themed, so the dot's white ring keeps it readable on any tint */
-.my-location {
-  fill: var(--primary);
-  stroke: var(--on-primary);
-}
-
 /* Leaflet writes stroke and fill as presentation attributes, which any CSS rule beats */
+.my-location,
 .search-pin {
   fill: var(--primary);
   stroke: var(--on-primary);

@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
-import { palette, setPalette, subscribePalette } from "./palette.ts";
+import { palette, PALETTE_KEY, setPalette, subscribePalette } from "./palette.ts";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -32,4 +33,15 @@ it("still applies the palette when storage throws", () => {
   });
   setPalette(true);
   expect(palette()).toBe(true);
+});
+
+it("stores the choice and clears it again", () => {
+  setPalette(true);
+  expect(localStorage.getItem(PALETTE_KEY)).toBe("cb");
+  setPalette(false);
+  expect(localStorage.getItem(PALETTE_KEY)).toBeNull();
+});
+
+it("uses the same key as the inline script in index.html", () => {
+  expect(readFileSync("index.html", "utf8")).toContain(`getItem("${PALETTE_KEY}") === "cb"`);
 });

@@ -1,11 +1,6 @@
 import type { FeatureCollection, Position } from "geojson";
 
 type Ring = Position[];
-type Shape = {
-  id: string;
-  bbox: [west: number, south: number, east: number, north: number];
-  polygons: Ring[][];
-};
 
 type Where = "outside" | "inside" | "edge";
 
@@ -28,17 +23,6 @@ function inRing(ring: Ring, lon: number, lat: number): Where {
 const inPolygon = ([outer, ...holes]: Ring[], lon: number, lat: number) =>
   inRing(outer, lon, lat) !== "outside" && !holes.some((h) => inRing(h, lon, lat) === "inside");
 
-function toShape(id: string, polygons: Ring[][]): Shape {
-  const all = polygons.flatMap((p) => p[0]);
-  const lons = all.map((p) => p[0]);
-  const lats = all.map((p) => p[1]);
-  return {
-    id,
-    bbox: [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)],
-    polygons,
-  };
-}
-
 /**
  * The id of the planning area that holds a position, or null for a position in none of them.
  * Built once from the polygons the map already loaded; a point on a shared border goes to the first area in the file.
@@ -46,23 +30,24 @@ function toShape(id: string, polygons: Ring[][]): Shape {
 export function buildAreaFinder(
   areas: FeatureCollection,
 ): (lat: number, lon: number) => string | null {
-  const shapes: Shape[] = [];
-  for (const { properties, geometry } of areas.features) {
-    const id = properties?.id;
-    if (typeof id !== "string") continue;
-    if (geometry?.type === "Polygon") shapes.push(toShape(id, [geometry.coordinates]));
-    else if (geometry?.type === "MultiPolygon") shapes.push(toShape(id, geometry.coordinates));
-  }
-  return (lat, lon) => {
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-    const hit = shapes.find(
-      ({ bbox: [w, s, e, n], polygons }) =>
-        lon >= w &&
-        lon <= e &&
-        lat >= s &&
-        lat <= n &&
+  const shapes = areas.features.flatMap(({ properties, geometry }) => {
+    const id: unknown = properties?.id;
+    if (typeof id !== "string") return [];
+    if (geometry?.type !== "Polygon" && geometry?.type !== "MultiPolygon") return [];
+    const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+    const outer = polygons.flatMap((p) => p[0]);
+    const range = (axis: 0 | 1) => {
+      const all = outer.map((p) => p[axis]);
+      return [Math.min(...all), Math.max(...all)] as const;
+    };
+    return [{ id, polygons, lons: range(0), lats: range(1) }];
+  });
+  // NaN is between nothing, so an unreadable position finds no area
+  return (lat, lon) =>
+    shapes.find(
+      ({ polygons, lons, lats }) =>
+        between(lon, ...lons) &&
+        between(lat, ...lats) &&
         polygons.some((p) => inPolygon(p, lon, lat)),
-    );
-    return hit?.id ?? null;
-  };
+    )?.id ?? null;
 }
