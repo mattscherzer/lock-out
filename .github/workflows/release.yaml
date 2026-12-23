@@ -1,13 +1,13 @@
 name: Release
 
-# Mid-week; the Monday refresh PR has had two days to merge.
+# The 20th of each month; the refresh PR from the 17th has had three days to merge.
 on:
   schedule:
-    - cron: "0 6 * * 3"
+    - cron: "0 6 20 * *"
   workflow_dispatch:
     inputs:
       bump:
-        description: Version part to raise (the weekly run always raises minor)
+        description: Version part to raise (the scheduled run always raises minor)
         type: choice
         options: [minor, patch, major]
         default: minor

@@ -1,9 +1,9 @@
-name: Weekly Police Data Refresh & Precompute
+name: Monthly Police Data Refresh & Precompute
 
 on:
-  # Run automatically every Monday at 06:00 UTC
+  # The 17th of each month at 06:00 UTC: by then the 14-day lag cutoff has passed the end of last month
   schedule:
-    - cron: "0 6 * * 1"
+    - cron: "0 6 17 * *"
   # Allow manual trigger from the GitHub Actions tab anytime
   workflow_dispatch:
     inputs:
@@ -77,8 +77,8 @@ jobs:
           # the site reads frontend/public/, and release.yaml only releases when frontend/ changed
           git add data/processed/lookup_schema_v1.json frontend/public/lookup_schema_v1.json frontend/public/areas.geojson
           if ! git diff --staged --quiet; then
-            git commit -m "chore(data): automated weekly risk lookup refresh"
-            title="Automated weekly risk lookup refresh"
+            git commit -m "chore(data): automated monthly risk lookup refresh"
+            title="Automated monthly risk lookup refresh"
             if [ "$DRY_RUN" = "true" ]; then
               title="Dry-run refresh with a data change, close without merging"
             fi

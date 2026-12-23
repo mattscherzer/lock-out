@@ -127,7 +127,7 @@ export const STRINGS = {
     not: "It is not the chance that your bike is stolen. Busy places collect more reports.",
     sourceTitle: "Where it comes from",
     source: (start: string, end: string, lagDays: number) =>
-      `Police reports of street bike thefts, ${start} to ${end}. The latest ${lagDays} days are left out because reports arrive late.`,
+      `Police reports of street bike thefts, ${start} to ${end}. At least the latest ${lagDays} days are left out because reports arrive late.`,
   },
   search: {
     closeLabel: "Close search",

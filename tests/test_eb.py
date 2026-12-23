@@ -79,11 +79,11 @@ def test_generator_emits_all_542_areas_with_flags_from_cleaned_data(raw, cleaned
     assert cellar_only, "the fixture should contain an area with only cellar rows"
     assert all(areas[lor]["no_record"] for lor in cellar_only)
     assert all(a["limited_data"] == (a["reports_12m"] < LIMITED_DATA_BELOW) for a in areas.values())
-    # literal values for the fixture: its last report date, the 12-month window that ends 14 days earlier, the thefts
-    # in that window, and the 60/25/15 bands, so a wrong window rule or band bound fails here
+    # literal values for the fixture: its last report date, the 12-month window to the last month end the lag
+    # has passed, the thefts in that window, and the 60/25/15 bands, so a wrong window rule or band bound fails here
     assert out["metadata"]["reports_up_to"] == "2026-10-08"
-    assert out["metadata"]["data_window"] == {"start": "2025-09-25", "end": "2026-09-24"}
-    assert sum(a["reports_12m"] for a in areas.values()) == 1460
+    assert out["metadata"]["data_window"] == {"start": "2025-09-01", "end": "2026-08-31"}
+    assert sum(a["reports_12m"] for a in areas.values()) == 1443
     assert out["risk_bands"] == {
         "LOW": {"min_percentile": 0.0, "max_percentile": 0.6},
         "MEDIUM": {"min_percentile": 0.6, "max_percentile": 0.85},
@@ -104,9 +104,9 @@ def test_every_areas_tier_and_rate_come_from_the_model(cleaned, areas, generated
         lor: round(float(r), 2) for lor, r in rate.items()
     }
     # and literal values for three areas, one per tier: 22, 2 and 0 thefts in the window
-    assert (out["01100309"]["tier"], out["01100309"]["expected_per_year"]) == ("HIGH", 15.16)
-    assert (out["01100101"]["tier"], out["01100101"]["expected_per_year"]) == ("MEDIUM", 4.13)
-    assert (out["12601236"]["tier"], out["12601236"]["expected_per_year"]) == ("LOW", 1.16)
+    assert (out["01100309"]["tier"], out["01100309"]["expected_per_year"]) == ("HIGH", 15.28)
+    assert (out["01100101"]["tier"], out["01100101"]["expected_per_year"]) == ("MEDIUM", 3.76)
+    assert (out["12601236"]["tier"], out["12601236"]["expected_per_year"]) == ("LOW", 0.86)
 
 
 def test_generator_raises_on_degenerate_rates(generated):

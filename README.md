@@ -54,9 +54,9 @@ police CSV -> fetch -> audit -> clean -> model -> lookup_schema_v1.json -> front
 **Data flow and refresh.**
 
 1. `lockout.cli.fetch` downloads `Fahrraddiebstahl.csv` from `polizei-berlin.eu` (excluded from Git). A download under 1 MB is discarded. If the download fails, the cached CSV is used for up to 21 days (the age is kept in `data/raw/.fetched_at`); after that the command fails.
-2. `lockout.cli.build_lookup` cleans the CSV, scores the model on two backtest folds, prints the results, and writes `data/processed/lookup_schema_v1.json` only if it matches `schemas/lookup_v1.schema.json` and holds no NaN or infinity. It exits without writing if the cleaned CSV, complete up to 14 days before its latest report, ends before the last backtest fold (29 Sep 2026).
+2. `lockout.cli.build_lookup` cleans the CSV, scores the model on two backtest folds, prints the results, and writes `data/processed/lookup_schema_v1.json` only if it matches `schemas/lookup_v1.schema.json` and holds no NaN or infinity. It exits without writing if the cleaned CSV, complete up to the last month end at least 14 days before its latest report, ends before the last backtest fold (29 Sep 2026).
 3. `lockout.cli.build_public` copies the lookup to `frontend/public/` and writes `areas.geojson`, the 542 polygons simplified to about 15 m.
-4. A weekly GitHub Action (`.github/workflows/refresh_data.yaml`) fetches, audits, rebuilds the lookup and its frontend copy, schema-checks, then opens a PR; `main` is protected, so it never pushes.
+4. A monthly GitHub Action (`.github/workflows/refresh_data.yaml`) fetches, audits, rebuilds the lookup and its frontend copy, schema-checks, then opens a PR; `main` is protected, so it never pushes.
 
 **Frontend.** React + TypeScript (strict) + Vite + Tailwind + Leaflet in `frontend/`. It loads `lookup_schema_v1.json`, `areas.geojson` and, for place search, `gazetteer.json` and `gazetteer_streets.json` from `frontend/public/`, and draws the 542 areas on an OpenStreetMap basemap. Place search is optional: without the gazetteer, area-name search still works.
 
@@ -65,7 +65,7 @@ police CSV -> fetch -> audit -> clean -> model -> lookup_schema_v1.json -> front
 ## 🧠 Statistical Modeling & Data Hygiene
 
 * **Street filter:** drops indoor and basement break-ins (`DELIKT` is `Keller- und Bodeneinbruch`, or `ERFASSUNGSGRUND` mentions `Keller`).
-* **Reporting-lag truncation:** drops thefts whose offence window ended within 14 days of the latest report date. The 95th percentile of the reporting lag is about 10 days (`lockout.cli.audit`); 14 is that figure rounded up, because late reports are missing from the lag distribution itself.
+* **Reporting-lag truncation:** keeps whole months: drops thefts whose offence window ended after the last month end that lies at least 14 days before the latest report date. The 95th percentile of the reporting lag is about 10 days (`lockout.cli.audit`); 14 is that figure rounded up, because late reports are missing from the lag distribution itself.
 * **Offence windows:** a theft has a start and an end hour, not one time. Its weight is spread over the four time bands (Morning 6-10, Afternoon 11-16, Evening 17-21, Night 22-5) in proportion to the hours the window covers; with no hours recorded, it is spread evenly over the day. This is a proportional split, not an EM allocation. A theft belongs to the period in which its window ended.
 * **Empirical Bayes:** Gamma-Poisson shrinkage of the 12-month theft count per area, first area toward its Bezirksregion (6-digit LOR prefix) and each Bezirksregion toward the city. The prior strength at each step is estimated from the data by the method of moments, so an area with few thefts moves further toward its parent.
 * **Tiers:** relative percentile bands of the shrunk rates: Low 60%, Medium 25%, High 15% of areas. Areas with the same rate get the same, higher tier.
@@ -81,9 +81,9 @@ police CSV -> fetch -> audit -> clean -> model -> lookup_schema_v1.json -> front
 ```text
 lock-out/
 ├── .github/workflows/
-│   ├── refresh_data.yaml                # Weekly fetch, audit, schema check and PR
+│   ├── refresh_data.yaml                # Monthly fetch, audit, schema check and PR
 │   ├── tests.yaml                       # ruff, pytest, schema check and the frontend build and tests on every PR and push to main
-│   ├── release.yaml                     # Weekly tag and GitHub Release when frontend/ changed
+│   ├── release.yaml                     # Monthly tag and GitHub Release when frontend/ changed
 │   └── deploy.yaml                      # Builds a v* tag and deploys it to GitHub Pages
 ├── data/
 │   ├── raw/                             # LOR polygons (tracked), police CSV (git-ignored)
@@ -171,7 +171,7 @@ npm run build && npm run preview   # serves dist/ at http://localhost:4173
 
 ## 🔄 Automated Data Refresh (CI/CD)
 
-The GitHub Actions workflow `.github/workflows/refresh_data.yaml` runs every Monday at `06:00 UTC` (and supports manual triggers via `workflow_dispatch`):
+The GitHub Actions workflow `.github/workflows/refresh_data.yaml` runs on the 17th of each month at `06:00 UTC` (and supports manual triggers via `workflow_dispatch`):
 
 1. Restores the last known good `fahrraddiebstahl.csv` from the GitHub Actions cache.
 2. Runs `uv run python -m lockout.cli.fetch` to pull fresh data from `polizei-berlin.eu` (or retain the cached copy if the portal is down).
@@ -182,13 +182,13 @@ The GitHub Actions workflow `.github/workflows/refresh_data.yaml` runs every Mon
 
 ## 🚢 Releases
 
-The site is `https://mattscherzer.github.io/lock-out/`. Every Wednesday at `06:00 UTC` (`.github/workflows/release.yaml`) the workflow checks whether `frontend/` changed since the last `vMAJOR.MINOR.PATCH` tag. If so, it builds and tests, tags `main` with the next minor version (the first release is `v1.0.0`), publishes a GitHub Release with generated notes and starts `deploy.yaml`, which builds that tag and deploys it. No change means no release.
+The site is `https://mattscherzer.github.io/lock-out/`. On the 20th of each month at `06:00 UTC` (`.github/workflows/release.yaml`) the workflow checks whether `frontend/` changed since the last `vMAJOR.MINOR.PATCH` tag. If so, it builds and tests, tags `main` with the next minor version (the first release is `v1.0.0`), publishes a GitHub Release with generated notes and starts `deploy.yaml`, which builds that tag and deploys it. No change means no release.
 
 The site reads its own copy of the lookup, `frontend/public/lookup_schema_v1.json`. The refresh PR updates that copy, so new data ships with the next release once the PR is merged.
 
 - **Out of cycle:** run *Release* manually and pick `patch`, `minor` or `major`. It only runs from `main`, and it is still skipped when nothing changed since the last tag.
-- **Roll back, or deploy a tag whose deploy failed:** run *Deploy to GitHub Pages* with *Use workflow from* set to that `v*` tag. A failed deploy leaves the tag in place, so the next weekly run sees no change and does not retry it. The `github-pages` environment accepts nothing but `v*` tags, so `main` never deploys directly.
-- **Approval:** every deploy waits for approval from `mattscherzer` (required reviewer on the `github-pages` environment), so a stray `v*` tag cannot ship by itself. After the weekly release, approve the pending *Deploy* run in the Actions tab. The ruleset *Release tags are immutable* stops released tags from being moved or deleted.
+- **Roll back, or deploy a tag whose deploy failed:** run *Deploy to GitHub Pages* with *Use workflow from* set to that `v*` tag. A failed deploy leaves the tag in place, so the next monthly run sees no change and does not retry it. The `github-pages` environment accepts nothing but `v*` tags, so `main` never deploys directly.
+- **Approval:** every deploy waits for approval from `mattscherzer` (required reviewer on the `github-pages` environment), so a stray `v*` tag cannot ship by itself. After the monthly release, approve the pending *Deploy* run in the Actions tab. The ruleset *Release tags are immutable* stops released tags from being moved or deleted.
 
 ---
 
