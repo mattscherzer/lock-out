@@ -9,7 +9,7 @@ from lockout.geo.lor import polygon_ids
 from lockout.ingest.fetch import find_raw_csv
 from lockout.ingest.police_csv import CsvError, load_police_csv
 from lockout.paths import RAW_DIR
-from lockout.pipeline.clean import clean, cutoff
+from lockout.pipeline.clean import clean, cutoff, parse_dates, street_rows
 
 
 class Cleaned(NamedTuple):
@@ -33,5 +33,6 @@ def load_raw(argv: Sequence[str]) -> tuple[Path, pd.DataFrame]:
 
 def load_cleaned(argv: Sequence[str]) -> Cleaned:
     path, raw = load_raw(argv)
-    df = clean(raw)
-    return Cleaned(path, df, sorted(polygon_ids()), df["ANGELEGT_AM"].max(), cutoff(df))
+    # dates come from the untruncated rows: the latest reports can all be for thefts the cutoff drops
+    street = parse_dates(street_rows(raw))
+    return Cleaned(path, clean(raw), sorted(polygon_ids()), street["ANGELEGT_AM"].max(), cutoff(street))

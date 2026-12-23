@@ -96,11 +96,11 @@ def test_the_generator_writes_each_areas_stats_and_the_citywide_facts(cleaned, a
             "median_source": t.at[lor, "median_source"],
         }
     # literal values worked out from the fixture rows, so a wrong rule in area_stats() fails here too
-    assert out["metadata"]["citywide_facts"] == {"lock_defeated_share": 0.9425, "median_stolen_value_eur": 874}
+    assert out["metadata"]["citywide_facts"] == {"lock_defeated_share": 0.9425, "median_stolen_value_eur": 878}
     expected = {
-        "12200309": ("LOW", 874, "citywide"),  # 4 thefts
-        "01100104": ("MEDIUM", 874, "citywide"),  # 5 thefts
-        "09100101": ("MEDIUM", 874, "citywide"),  # 19 thefts
+        "12200309": ("LOW", 878, "citywide"),  # 4 thefts
+        "01100104": ("MEDIUM", 878, "citywide"),  # 5 thefts
+        "02300419": ("MEDIUM", 878, "citywide"),  # 19 thefts
         "01100309": ("HIGH", 946, "area"),  # 22 thefts, all with a value, median 945.5
     }
     for lor, (label, median, source) in expected.items():

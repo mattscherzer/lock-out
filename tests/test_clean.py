@@ -2,6 +2,7 @@ import pandas as pd
 import pytest
 
 from lockout import config
+from lockout.cli import common
 from lockout.pipeline.clean import band_shares, clean, cutoff, parse_dates, truncate
 
 BANDS = list(config.TIME_BANDS)
@@ -23,17 +24,33 @@ def test_truncation_removes_exactly_rows_newer_than_cutoff(raw):
     assert (kept["TATZEIT_ENDE_DATUM"] <= last_day).all()
 
 
+@pytest.mark.parametrize(
+    "latest_report, month_end",
+    [("2027-01-13", "2026-11-30"), ("2027-01-14", "2026-12-31"), ("2027-02-13", "2026-12-31")],
+)
+def test_cutoff_is_the_last_month_end_the_lag_has_passed(latest_report, month_end):
+    df = pd.DataFrame({"ANGELEGT_AM": pd.to_datetime([latest_report])})
+    assert cutoff(df) == pd.Timestamp(month_end)
+
+
 def test_truncation_keeps_rows_ending_on_the_cutoff_day():
-    # Latest report 24 Oct, so with the 14-day cutoff the last kept end date is 10 Oct.
     df = pd.DataFrame(
         {
-            "ANGELEGT_AM": pd.to_datetime(["2026-10-24"] * 3),
-            "TATZEIT_ENDE_DATUM": pd.to_datetime(["2026-10-09", "2026-10-10", "2026-10-11"]),
+            "ANGELEGT_AM": pd.to_datetime(["2026-10-14"] * 3),
+            "TATZEIT_ENDE_DATUM": pd.to_datetime(["2026-09-29", "2026-09-30", "2026-10-01"]),
             "row": ["day before", "on the cutoff", "day after"],
         }
     )
-    assert cutoff(df) == pd.Timestamp("2026-10-10")
     assert list(truncate(df)["row"]) == ["day before", "on the cutoff"]
+
+
+def test_the_cutoff_comes_from_the_latest_report_even_when_that_theft_is_truncated(raw, monkeypatch):
+    late = raw.head(1).assign(
+        ANGELEGT_AM="14.01.2027", TATZEIT_ANFANG_DATUM="13.01.2027", TATZEIT_ENDE_DATUM="13.01.2027"
+    )
+    monkeypatch.setattr(common, "load_raw", lambda argv: (None, pd.concat([raw, late])))
+    data = common.load_cleaned([])
+    assert (data.reports_up_to, data.cutoff) == (pd.Timestamp("2027-01-14"), pd.Timestamp("2026-12-31"))
 
 
 def test_clean_zero_fills_area_ids(raw):

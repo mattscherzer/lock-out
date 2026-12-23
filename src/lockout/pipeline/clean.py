@@ -25,8 +25,8 @@ def parse_dates(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def cutoff(df: pd.DataFrame) -> pd.Timestamp:
-    """Latest report date minus the reporting lag: thefts that ended later are mostly not reported yet."""
-    return df["ANGELEGT_AM"].max() - pd.Timedelta(days=config.LAG_CUTOFF_DAYS)
+    """Last month end at least the reporting lag before the latest report: later thefts are mostly not reported yet."""
+    return pd.offsets.MonthEnd().rollback(df["ANGELEGT_AM"].max() - pd.Timedelta(days=config.LAG_CUTOFF_DAYS))
 
 
 def truncate(df: pd.DataFrame) -> pd.DataFrame:
