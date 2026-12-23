@@ -10,27 +10,23 @@ import sys
 
 from lockout.geo.lor import polygon_ids
 from lockout.geo.simplify import simplify_ring
+from lockout.lookup.schema import load
 from lockout.paths import LOOKUP, POLYGONS, PUBLIC_AREAS, PUBLIC_LOOKUP
 
 
 def main() -> None:
-    src = json.loads(POLYGONS.read_text(encoding="utf-8"))
-    lookup = json.loads(LOOKUP.read_text(encoding="utf-8"))
+    src, lookup = load(POLYGONS), load(LOOKUP)
 
     features, dropped = [], 0
     for f in src["features"]:
-        p = f["properties"]
-        polys = []
-        for poly in f["geometry"]["coordinates"]:
-            rings = [simplify_ring(r) for r in poly]
-            if rings[0]:  # outer ring collapsed below 4 points: drop the part, holes included
-                polys.append([r for r in rings if r])
-            else:
-                dropped += 1
+        parts = [[simplify_ring(r) for r in poly] for poly in f["geometry"]["coordinates"]]
+        # outer ring collapsed below 4 points: drop the part, holes included
+        polys = [[r for r in rings if r] for rings in parts if rings[0]]
+        dropped += len(parts) - len(polys)
         features.append(
             {
                 "type": "Feature",
-                "properties": {"id": p["plr_id"]},
+                "properties": {"id": f["properties"]["plr_id"]},
                 "geometry": {"type": "MultiPolygon", "coordinates": polys},
             }
         )

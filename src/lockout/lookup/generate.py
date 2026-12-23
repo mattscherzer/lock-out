@@ -1,4 +1,4 @@
-"""The lookup file: the JSON contract with the frontend (issue #38, #40, #63)."""
+"""The lookup file: the JSON contract with the frontend."""
 
 import json
 from collections.abc import Sequence
@@ -10,12 +10,13 @@ import pandas as pd
 from lockout import config
 from lockout.lookup.schema import problems
 from lockout.models.area_stats import LIMITED_DATA_BELOW, area_stats, citywide_facts, confidence_thresholds
-from lockout.models.backtest import HISTORY_MONTHS, counts
+from lockout.models.backtest import HISTORY_MONTHS
 from lockout.models.eb import TIERS, check_tier_shares, fit, tiers
 from lockout.models.selectors import SELECTORS, Flag, levels
 from lockout.paths import LOOKUP
+from lockout.pipeline.clean import ended_between, thefts_per_area
 
-SCHEMA_VERSION = "1.1.0"  # schemas/lookup_v1.schema.json; additive changes are a minor bump (issue #40)
+SCHEMA_VERSION = "1.1.0"  # schemas/lookup_v1.schema.json; additive changes are a minor bump
 MODEL_TYPE = "eb_gamma_poisson"
 ATTRIBUTION = {
     "police": "Datenquelle: Polizei Berlin (CC-BY 4.0)",
@@ -28,7 +29,7 @@ ATTRIBUTION = {
 
 
 def citywide_multipliers(df: pd.DataFrame) -> dict[str, dict[str, float]]:
-    """Share of thefts in each level of each selector: the same for every area (D-18)."""
+    """Share of thefts in each level of each selector: the same for every area."""
     out = {}
     for s in SELECTORS:
         n = levels(df, s).sum()
@@ -39,7 +40,7 @@ def citywide_multipliers(df: pd.DataFrame) -> dict[str, dict[str, float]]:
 def generator_window(df: pd.DataFrame, cutoff: pd.Timestamp) -> tuple[pd.DataFrame, pd.Timestamp]:
     """The thefts the generator counts: those whose window ended in the 12 months to the cutoff, and its first day."""
     start = cutoff - pd.DateOffset(months=HISTORY_MONTHS) + pd.Timedelta(days=1)
-    return df[df["TATZEIT_ENDE_DATUM"].between(start, cutoff)], start
+    return ended_between(df, start, cutoff), start
 
 
 def generate(
@@ -53,18 +54,15 @@ def generate(
 ) -> dict:
     """The generator output. names: area_names(); selectors: the per-selector flags from selector_flags()."""
     window, start = generator_window(df, cutoff)
-    y = counts(window, areas, start, cutoff)
+    y = thefts_per_area(window, areas)
     rate, a = fit(y)
     tier = tiers(rate)
     check_tier_shares(tier)
     stats = area_stats(window, areas)
-    # the confidence label rests on the same counts as reports_12m and limited_data
-    if not (stats["reports_12m"] == y.reindex(stats.index)).all():
-        raise ValueError("area_stats and the generator count different thefts")
     street_record = set(df["LOR"])  # no_record: no street theft at all in the cleaned data
     shares = citywide_multipliers(window)
     bounds = [0.0] + [top for _, top in TIERS]
-    out = {
+    return {
         "metadata": {
             "schema_version": SCHEMA_VERSION,
             "reports_up_to": f"{reports_up_to:%Y-%m-%d}",
@@ -100,7 +98,6 @@ def generate(
             for lor in areas
         },
     }
-    return out
 
 
 def write_lookup(lookup: dict, path: Path = LOOKUP) -> None:

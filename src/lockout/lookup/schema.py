@@ -1,4 +1,4 @@
-"""Check a lookup file against the locked v1 JSON Schema (issue #40, roadmap WP 1.5 and M5)."""
+"""Check a lookup file against the locked v1 JSON Schema."""
 
 import json
 from pathlib import Path

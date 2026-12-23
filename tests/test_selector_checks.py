@@ -1,11 +1,9 @@
 import math
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from lockout.geo.lor import polygon_ids
 from lockout.models.evaluate import evaluate, selector_flags
 from lockout.models.selectors import (
     MIN_MEDIAN_PER_LEVEL,
@@ -16,9 +14,6 @@ from lockout.models.selectors import (
     levels,
     share_strength,
 )
-from lockout.pipeline.clean import clean
-
-FIXTURE = Path(__file__).resolve().parent / "fixtures" / "fahrraddiebstahl_sample.csv"
 
 
 def thefts(rows):
@@ -117,10 +112,8 @@ def test_flag_through_holdout_at_low_and_ten_times_the_counts():
     assert flagged(10)["pattern"] == "area pattern"
 
 
-def test_sample_data_is_too_sparse_for_every_selector():
-    raw = pd.read_csv(FIXTURE, encoding="iso-8859-1", dtype={"LOR": str})
-    cleaned = clean(raw[raw["LOR"] != "99999999"])
-    flags = selector_flags(evaluate(cleaned, sorted(polygon_ids())))
+def test_sample_data_is_too_sparse_for_every_selector(cleaned, areas):
+    flags = selector_flags(evaluate(cleaned, areas))
     assert set(flags) == {"time_band", "day_group", "bike_value"}
     assert all(f["pattern"] == "citywide pattern" and f["reason"].startswith("too sparse") for f in flags.values())
 

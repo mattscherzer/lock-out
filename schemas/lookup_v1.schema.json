@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "lookup_v1.schema.json",
   "title": "LockOut lookup v1",
-  "description": "The shape of data/processed/lookup_schema_v1.json, locked with issue #40. After the lock, changes are additive only: a new optional field is a minor bump of metadata.schema_version (1.x.0) and needs both approvals; removing or renaming a field, or changing its meaning, is a new major version. In 1.0.0, metadata.citywide_facts and each area's confidence and area_stats may be absent; filling them in later (WP 2.2/2.3, issue #57) is additive and needs no new major version. Display wording for every enum value lives in the frontend string table, not here.",
+  "description": "The shape of data/processed/lookup_schema_v1.json. After the lock, changes are additive only: a new optional field is a minor bump of metadata.schema_version (1.x.0); removing or renaming a field, or changing its meaning, is a new major version. In 1.0.0, metadata.citywide_facts and each area's confidence and area_stats may be absent; filling them in later is additive and needs no new major version. Display wording for every enum value lives in the frontend string table, not here.",
   "type": "object",
   "required": ["metadata", "risk_bands", "selectors", "areas"],
   "additionalProperties": false,
@@ -41,7 +41,7 @@
         "source_file": {"type": "string", "minLength": 1},
         "model_type": {
           "enum": ["eb_gamma_poisson", "raw_area_history", "citywide_share"],
-          "description": "The model behind the tiers; a baseline name if the better baseline ships (M4)."
+          "description": "The model behind the tiers; a baseline name if the better baseline ships."
         },
         "shrinkage_strength": {
           "type": "object",
@@ -59,17 +59,17 @@
             "osm": {"type": "string", "minLength": 1},
             "lor": {"type": "string", "minLength": 1}
           },
-          "description": "Credit lines that must be shown in the UI (M10)."
+          "description": "Credit lines that must be shown in the UI."
         },
         "citywide_facts": {
           "type": "object",
           "required": ["lock_defeated_share", "median_stolen_value_eur"],
           "additionalProperties": false,
           "properties": {
-            "lock_defeated_share": {"type": "number", "minimum": 0, "maximum": 1},
+            "lock_defeated_share": {"$ref": "#/$defs/share"},
             "median_stolen_value_eur": {"type": "integer", "minimum": 0}
           },
-          "description": "Facts for the whole city, not per area (issue #57). May be absent in 1.0.0."
+          "description": "Facts for the whole city, not per area. May be absent in 1.0.0."
         },
         "confidence_thresholds": {
           "type": "object",
@@ -79,7 +79,7 @@
             "limited_below": {"type": "integer", "minimum": 1, "description": "Fewer street thefts than this is LOW confidence."},
             "plenty_from": {"type": "integer", "minimum": 1, "description": "This many street thefts or more is HIGH confidence."}
           },
-          "description": "Where confidence changes (issue #64). Added in 1.1.0; absent in 1.0.0."
+          "description": "Where confidence changes. Added in 1.1.0; absent in 1.0.0."
         }
       }
     },
@@ -88,35 +88,11 @@
       "required": ["LOW", "MEDIUM", "HIGH"],
       "additionalProperties": false,
       "properties": {
-        "LOW": {
-          "type": "object",
-          "required": ["min_percentile", "max_percentile"],
-          "additionalProperties": false,
-          "properties": {
-            "min_percentile": {"type": "number", "minimum": 0, "maximum": 1},
-            "max_percentile": {"type": "number", "minimum": 0, "maximum": 1}
-          }
-        },
-        "MEDIUM": {
-          "type": "object",
-          "required": ["min_percentile", "max_percentile"],
-          "additionalProperties": false,
-          "properties": {
-            "min_percentile": {"type": "number", "minimum": 0, "maximum": 1},
-            "max_percentile": {"type": "number", "minimum": 0, "maximum": 1}
-          }
-        },
-        "HIGH": {
-          "type": "object",
-          "required": ["min_percentile", "max_percentile"],
-          "additionalProperties": false,
-          "properties": {
-            "min_percentile": {"type": "number", "minimum": 0, "maximum": 1},
-            "max_percentile": {"type": "number", "minimum": 0, "maximum": 1}
-          }
-        }
+        "LOW": {"$ref": "#/$defs/band"},
+        "MEDIUM": {"$ref": "#/$defs/band"},
+        "HIGH": {"$ref": "#/$defs/band"}
       },
-      "description": "Relative percentile bands of areas (D-03). Colours come from the design tokens, not from here."
+      "description": "Relative percentile bands of areas. Colours come from the design tokens, not from here."
     },
     "selectors": {
       "type": "object",
@@ -133,10 +109,10 @@
                   "required": ["Morning", "Afternoon", "Evening", "Night"],
                   "additionalProperties": false,
                   "properties": {
-                    "Morning": {"type": "number", "minimum": 0, "maximum": 1},
-                    "Afternoon": {"type": "number", "minimum": 0, "maximum": 1},
-                    "Evening": {"type": "number", "minimum": 0, "maximum": 1},
-                    "Night": {"type": "number", "minimum": 0, "maximum": 1}
+                    "Morning": {"$ref": "#/$defs/share"},
+                    "Afternoon": {"$ref": "#/$defs/share"},
+                    "Evening": {"$ref": "#/$defs/share"},
+                    "Night": {"$ref": "#/$defs/share"}
                   },
                   "description": "Share of street thefts in each level, the same for every area."
                 }
@@ -154,9 +130,9 @@
                   "required": ["Mon_Thu", "Friday", "Weekend"],
                   "additionalProperties": false,
                   "properties": {
-                    "Mon_Thu": {"type": "number", "minimum": 0, "maximum": 1},
-                    "Friday": {"type": "number", "minimum": 0, "maximum": 1},
-                    "Weekend": {"type": "number", "minimum": 0, "maximum": 1}
+                    "Mon_Thu": {"$ref": "#/$defs/share"},
+                    "Friday": {"$ref": "#/$defs/share"},
+                    "Weekend": {"$ref": "#/$defs/share"}
                   },
                   "description": "Share of street thefts in each level, the same for every area."
                 }
@@ -174,8 +150,8 @@
                   "required": ["under_eur_1000", "eur_1000_or_more"],
                   "additionalProperties": false,
                   "properties": {
-                    "under_eur_1000": {"type": "number", "minimum": 0, "maximum": 1},
-                    "eur_1000_or_more": {"type": "number", "minimum": 0, "maximum": 1}
+                    "under_eur_1000": {"$ref": "#/$defs/share"},
+                    "eur_1000_or_more": {"$ref": "#/$defs/share"}
                   },
                   "description": "Share of street thefts in each level, the same for every area."
                 }
@@ -184,7 +160,7 @@
           ]
         }
       },
-      "description": "Citywide shares per selector (D-18) and the hold-out flag from issue #39."
+      "description": "Citywide shares per selector and the hold-out flag."
     },
     "areas": {
       "type": "object",
@@ -196,6 +172,16 @@
     }
   },
   "$defs": {
+    "share": {"type": "number", "minimum": 0, "maximum": 1},
+    "band": {
+      "type": "object",
+      "required": ["min_percentile", "max_percentile"],
+      "additionalProperties": false,
+      "properties": {
+        "min_percentile": {"$ref": "#/$defs/share"},
+        "max_percentile": {"$ref": "#/$defs/share"}
+      }
+    },
     "selector": {
       "type": "object",
       "required": ["shares", "pattern", "reason", "area_values"],
@@ -232,11 +218,11 @@
         "tier": {"enum": ["LOW", "MEDIUM", "HIGH"]},
         "expected_per_year": {"type": "number", "minimum": 0},
         "reports_12m": {"type": "integer", "minimum": 0, "description": "Street thefts in metadata.data_window."},
-        "limited_data": {"type": "boolean", "description": "Fewer than 5 street thefts in the window (M6)."},
+        "limited_data": {"type": "boolean", "description": "Fewer than 5 street thefts in the window."},
         "no_record": {"type": "boolean", "description": "No street theft at all in the cleaned data."},
         "confidence": {
           "enum": ["LOW", "MEDIUM", "HIGH"],
-          "description": "From the theft count (issue #57). May be absent in 1.0.0."
+          "description": "From the theft count. May be absent in 1.0.0."
         },
         "area_stats": {
           "type": "object",
@@ -246,7 +232,7 @@
             "median_stolen_value_eur": {"type": "integer", "minimum": 0},
             "median_source": {"enum": ["area", "citywide"]}
           },
-          "description": "Issue #57: the area's own median from at least 20 street thefts with a usable stolen value, otherwise the citywide one. May be absent in 1.0.0."
+          "description": "The area's own median from at least 20 street thefts with a usable stolen value, otherwise the citywide one. May be absent in 1.0.0."
         }
       }
     }

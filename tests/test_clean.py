@@ -1,18 +1,10 @@
-from pathlib import Path
-
 import pandas as pd
 import pytest
 
 from lockout import config
 from lockout.pipeline.clean import band_shares, clean, cutoff, parse_dates, truncate
 
-FIXTURE = Path(__file__).resolve().parent / "fixtures" / "fahrraddiebstahl_sample.csv"
 BANDS = list(config.TIME_BANDS)
-
-
-@pytest.fixture
-def raw():
-    return pd.read_csv(FIXTURE, encoding="iso-8859-1", dtype={"LOR": str})
 
 
 def test_allocation_conserves_counts(raw):
@@ -67,5 +59,5 @@ def hours(day, hour):
     ],
 )
 def test_band_shares(start, end, expected):
-    shares = band_shares(start, end)
+    shares = band_shares(pd.Series([start]), pd.Series([end])).loc[0].to_dict()
     assert shares == pytest.approx({band: expected.get(band, 0) for band in BANDS})

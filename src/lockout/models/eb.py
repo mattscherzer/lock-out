@@ -1,4 +1,4 @@
-"""Empirical Bayes model v0: Gamma-Poisson shrinkage from area to Bezirksregion to city (issue #38, roadmap M4)."""
+"""Empirical Bayes model v0: Gamma-Poisson shrinkage from area to Bezirksregion to city."""
 
 from typing import TypeAlias
 
@@ -49,10 +49,9 @@ def tiers(rate: pd.Series) -> pd.Series:
 
 
 def check_tier_shares(tier: pd.Series) -> None:
-    shares = tier.value_counts(normalize=True)
     lower = 0.0
     for name, top in TIERS:
-        target, share = top - lower, float(shares.get(name, 0.0))
+        target, share = top - lower, (tier == name).mean()
         if abs(share - target) > TIER_SHARE_TOLERANCE:
             raise ValueError(f"{name} holds {share:.1%} of areas, target {target:.0%}")
         lower = top

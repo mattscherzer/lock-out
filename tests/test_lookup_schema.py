@@ -1,31 +1,20 @@
 import copy
-from pathlib import Path
 
-import pandas as pd
 import pytest
 from jsonschema import Draft202012Validator
 
-from lockout.geo.lor import area_names, polygon_ids
-from lockout.lookup.generate import SCHEMA_VERSION, generate, write_lookup
+from lockout.lookup.generate import SCHEMA_VERSION, write_lookup
 from lockout.lookup.schema import load, problems
 from lockout.models.area_stats import confidence_thresholds
 from lockout.models.evaluate import evaluate, selector_flags
 from lockout.paths import LOOKUP, SCHEMA
 from lockout.paths import PUBLIC_LOOKUP as PUBLIC_COPY
-from lockout.pipeline.clean import clean, cutoff
-
-SAMPLE = Path(__file__).resolve().parent / "fixtures" / "fahrraddiebstahl_sample.csv"
 
 
 @pytest.fixture(scope="module")
-def output():
+def output(cleaned, areas, generated):
     """The generator's output on the committed sample data."""
-    raw = pd.read_csv(SAMPLE, encoding="iso-8859-1", dtype={"LOR": str})
-    cleaned = clean(raw[raw["LOR"] != "99999999"])
-    areas = sorted(polygon_ids())
-    reports_up_to = cleaned["ANGELEGT_AM"].max()
-    flags = selector_flags(evaluate(cleaned, areas))
-    return generate(cleaned, areas, area_names(), reports_up_to, cutoff(cleaned), "sample.csv", flags)
+    return generated(selector_flags(evaluate(cleaned, areas)))
 
 
 def test_the_schema_itself_is_valid_and_accepts_every_1_x_version(output):
@@ -85,7 +74,7 @@ def test_the_generator_refuses_to_write_invalid_output_or_nan(output, tmp_path):
 
 
 def test_attribution_carries_all_three_credits(output):
-    # M10: Polizei Berlin (CC-BY 4.0), OSM (ODbL) and LOR (dl-de/by-2-0), each required by the schema
+    # Polizei Berlin (CC-BY 4.0), OSM (ODbL) and LOR (dl-de/by-2-0), each required by the schema
     credits = output["metadata"]["attribution"]
     assert "Polizei Berlin" in credits["police"] and "CC-BY 4.0" in credits["police"]
     assert "OpenStreetMap" in credits["osm"] and "ODbL" in credits["osm"]
@@ -97,7 +86,7 @@ def test_attribution_carries_all_three_credits(output):
 
 
 def test_the_generator_fills_the_fields_1_0_0_left_optional(output):
-    # 1.0.0 lets confidence, area_stats and citywide_facts be absent; the generator now fills them in (#57, #63)
+    # 1.0.0 lets confidence, area_stats and citywide_facts be absent; the generator now fills them in
     assert set(output["metadata"]["citywide_facts"]) == {"lock_defeated_share", "median_stolen_value_eur"}
     assert all("confidence" in a and "area_stats" in a for a in output["areas"].values())
     # absent is still valid in 1.x, so a file without them keeps matching the schema

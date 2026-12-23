@@ -1,11 +1,8 @@
-from pathlib import Path
-
 import pytest
 
+from conftest import FIXTURE
 from lockout.ingest.police_csv import CsvError, load_police_csv
 from lockout.pipeline.clean import street_rows
-
-FIXTURE = Path(__file__).resolve().parent / "fixtures" / "fahrraddiebstahl_sample.csv"
 
 
 @pytest.fixture

@@ -1,4 +1,4 @@
-"""Print the median-source split, citywide facts and confidence counts (issue #57).
+"""Print the median-source split, citywide facts and confidence counts.
 
 Run from the repo root: uv run python -m lockout.cli.area_stats [path to the police CSV]
 """
@@ -16,6 +16,7 @@ def main() -> None:
     window, start = generator_window(data.df, data.cutoff)
     table = area_stats(window, data.areas)
     facts = citywide_facts(window)
+    levels = table["confidence"].value_counts()
     print(
         f"Window: {start:%d %b %Y} to {data.cutoff:%d %b %Y}, {len(window):,} street thefts, {stolen_value(window).isna().sum():,} without a usable value (blank or 0)"
     )
@@ -23,13 +24,7 @@ def main() -> None:
     print(
         f"Citywide: median stolen value EUR {facts['median_stolen_value_eur']:,}, lock-defeated share {facts['lock_defeated_share']:.0%}"
     )
-    print(
-        "Confidence:",
-        ", ".join(
-            f"{k} {v}"
-            for k, v in table["confidence"].value_counts().reindex(["LOW", "MEDIUM", "HIGH"], fill_value=0).items()
-        ),
-    )
+    print("Confidence:", ", ".join(f"{k} {levels.get(k, 0)}" for k in ["LOW", "MEDIUM", "HIGH"]))
 
 
 if __name__ == "__main__":

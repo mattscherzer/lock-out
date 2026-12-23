@@ -1,19 +1,16 @@
 import math
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from lockout.geo.lor import area_names, polygon_ids
-from lockout.lookup.generate import generate, generator_window
+from lockout.lookup.generate import generator_window
 from lockout.models.area_stats import LIMITED_DATA_BELOW
 from lockout.models.backtest import counts
 from lockout.models.eb import check_tier_shares, fit, posterior_rate, strength, tiers
 from lockout.models.evaluate import share_in_top_quartile
-from lockout.pipeline.clean import clean, cutoff
-
-FIXTURE = Path(__file__).resolve().parent / "fixtures" / "fahrraddiebstahl_sample.csv"
+from lockout.pipeline.clean import cutoff
 
 
 def test_posterior_rate_by_hand():
@@ -66,18 +63,8 @@ def test_top_quartile_never_counts_zero_thefts():
     assert share_in_top_quartile(actual, pd.Series([True, False, False, False])) == 0
 
 
-def cleaned_fixture():
-    raw = pd.read_csv(FIXTURE, encoding="iso-8859-1", dtype={"LOR": str})
-    raw = raw[raw["LOR"] != "99999999"]
-    cleaned = clean(raw)
-    return raw, cleaned
-
-
-def test_generator_emits_all_542_areas_with_flags_from_cleaned_data():
-    raw, cleaned = cleaned_fixture()
-    reports_up_to = cleaned["ANGELEGT_AM"].max()
-    flags = {s: {"pattern": "citywide pattern", "reason": "test"} for s in ["time_band", "day_group", "bike_value"]}
-    out = generate(cleaned, sorted(polygon_ids()), area_names(), reports_up_to, cutoff(cleaned), "sample.csv", flags)
+def test_generator_emits_all_542_areas_with_flags_from_cleaned_data(raw, cleaned, generated):
+    out = generated()
     areas = out["areas"]
     assert len(areas) == 542
     assert out["metadata"]["model_type"] == "eb_gamma_poisson"
@@ -88,7 +75,7 @@ def test_generator_emits_all_542_areas_with_flags_from_cleaned_data():
     )
     no_street_theft = set(polygon_ids()) - set(cleaned["LOR"])
     assert {lor for lor, a in areas.items() if a["no_record"]} == no_street_theft
-    cellar_only = set(raw["LOR"].str.zfill(8)) & no_street_theft
+    cellar_only = set(raw.loc[raw["LOR"] != "99999999", "LOR"].str.zfill(8)) & no_street_theft
     assert cellar_only, "the fixture should contain an area with only cellar rows"
     assert all(areas[lor]["no_record"] for lor in cellar_only)
     assert all(a["limited_data"] == (a["reports_12m"] < LIMITED_DATA_BELOW) for a in areas.values())
@@ -106,14 +93,10 @@ def test_generator_emits_all_542_areas_with_flags_from_cleaned_data():
     assert areas["01100101"]["bez_name"] == "Mitte" and not any(a["bez_name"][0].isdigit() for a in areas.values())
 
 
-def test_every_areas_tier_and_rate_come_from_the_model():
-    # a fixed tier or expected_per_year for every area fails here (#104)
-    _, cleaned = cleaned_fixture()
-    reports_up_to = cleaned["ANGELEGT_AM"].max()
+def test_every_areas_tier_and_rate_come_from_the_model(cleaned, areas, generated):
+    # a fixed tier or expected_per_year for every area fails here
     last_day = cutoff(cleaned)
-    areas = sorted(polygon_ids())
-    flags = {s: {"pattern": "citywide pattern", "reason": "test"} for s in ["time_band", "day_group", "bike_value"]}
-    out = generate(cleaned, areas, area_names(), reports_up_to, last_day, "sample.csv", flags)["areas"]
+    out = generated()["areas"]
     window, start = generator_window(cleaned, last_day)
     rate, _ = fit(counts(window, areas, start, last_day))
     assert {lor: a["tier"] for lor, a in out.items()} == tiers(rate).to_dict()
@@ -126,16 +109,13 @@ def test_every_areas_tier_and_rate_come_from_the_model():
     assert (out["12601236"]["tier"], out["12601236"]["expected_per_year"]) == ("LOW", 1.16)
 
 
-def test_generator_raises_on_degenerate_rates():
+def test_generator_raises_on_degenerate_rates(generated):
     # A cutoff before the data leaves no theft in the window, so every area gets the same rate and lands in HIGH.
-    _, cleaned = cleaned_fixture()
     with pytest.raises(ValueError, match="LOW holds 0.0%"):
-        generate(
-            cleaned,
-            sorted(polygon_ids()),
-            area_names(),
-            cleaned["ANGELEGT_AM"].max(),
-            pd.Timestamp("2000-01-01"),
-            "sample.csv",
-            {},
-        )
+        generated(last_day=pd.Timestamp("2000-01-01"))
+
+
+def test_every_area_has_one_of_the_twelve_bezirke():
+    bezirke = {lor: n["bez_name"] for lor, n in area_names().items()}
+    assert set(bezirke) == polygon_ids()
+    assert len(set(bezirke.values())) == 12 and bezirke["01100101"] == "Mitte"

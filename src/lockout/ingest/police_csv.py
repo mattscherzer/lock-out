@@ -1,6 +1,7 @@
 """Load the police CSV and stop if it is broken."""
 
 import csv
+import io
 from pathlib import Path
 
 import pandas as pd
@@ -13,26 +14,17 @@ class CsvError(Exception):
     pass
 
 
-def detect_encoding(path: Path) -> str:
+def load_police_csv(path: Path, min_rows: int = config.MIN_ROWS) -> pd.DataFrame:
+    raw = path.read_bytes()
     try:
-        path.read_bytes().decode("utf-8")
-        return "utf-8"
+        encoding, text = "utf-8", raw.decode("utf-8")
     except UnicodeDecodeError:
-        return "iso-8859-1"
-
-
-def detect_delimiter(path: Path, encoding: str) -> str:
-    sample = path.read_text(encoding=encoding)[:5000]
+        encoding, text = "iso-8859-1", raw.decode("iso-8859-1")
     try:
-        return csv.Sniffer().sniff(sample, delimiters=",;").delimiter
+        delimiter = csv.Sniffer().sniff(text[:5000], delimiters=",;").delimiter
     except csv.Error:
         raise CsvError("Could not detect the delimiter (expected , or ;)") from None
-
-
-def load_police_csv(path: Path, min_rows: int = config.MIN_ROWS) -> pd.DataFrame:
-    encoding = detect_encoding(path)
-    delimiter = detect_delimiter(path, encoding)
-    df = pd.read_csv(path, sep=delimiter, encoding=encoding, dtype={"LOR": str})
+    df = pd.read_csv(io.StringIO(text), sep=delimiter, dtype={"LOR": str})
     missing = set(config.REQUIRED_COLUMNS) - set(df.columns)
     if missing:
         raise CsvError(f"Missing columns: {sorted(missing)}")

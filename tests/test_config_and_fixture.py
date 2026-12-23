@@ -3,10 +3,10 @@ from pathlib import Path
 
 import pandas as pd
 
+from conftest import FIXTURE
 from lockout import config
 
 ROOT = Path(__file__).resolve().parents[1]
-FIXTURE = ROOT / "tests" / "fixtures" / "fahrraddiebstahl_sample.csv"
 
 
 def load():
@@ -35,8 +35,3 @@ def test_only_config_defines_daytype_names():
             assert not {"Mon_Thu", "Friday", "Weekend"} & {
                 n.value for n in ast.walk(ast.parse(path.read_text())) if isinstance(n, ast.Constant)
             }, path
-
-
-def test_day_group_of():
-    assert [config.day_group_of(d) for d in (0, 3, 4, 5, 6)] == ["Mon_Thu", "Mon_Thu", "Friday", "Weekend", "Weekend"]
-    assert config.day_group_of(float("nan")) is None

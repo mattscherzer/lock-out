@@ -37,22 +37,19 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=GAZETTEER)
     a = ap.parse_args()
 
-    lor = gpd.read_file(POLYGONS).to_crs(CRS)
-    plz = gpd.read_file(a.src / "plz.json").to_crs(CRS)
-    st = gpd.read_file(a.src / "strab.json").to_crs(CRS)
-    st = with_keys(st)
+    lor, plz, st = (gpd.read_file(p).to_crs(CRS) for p in (POLYGONS, a.src / "plz.json", a.src / "strab.json"))
     stops = pd.read_csv(a.src / "stops.txt", dtype={"stop_name": str})
 
-    ids, tree = nest(shares(st, lor, "key"))
+    ids, tree = nest(shares(with_keys(st), lor, "key"))
     eager = {"plz": shares(plz, lor, "plz"), "stations": [list(x) for x in stations(stops, lor)]}
     lazy = {"ids": ids, "streets": tree}
     # self-check: a few places everybody knows, and no empty answers
-    named = {(b, t, n): v for b, ts in tree.items() for t, ns in ts.items() for n, v in ns.items()}
+    named = [areas for types in tree.values() for names in types.values() for areas in names.values()]
     checks = {
         "too few postcodes, streets or stations": len(eager["plz"]) > 150
         and len(named) > 8000
         and len(eager["stations"]) > 250,
-        "an entry without areas": all(eager["plz"].values()) and all(named.values()),
+        "an entry without areas": all(eager["plz"].values()) and all(named),
         "no station Ostbahnhof": any(x[0] == "Ostbahnhof" for x in eager["stations"]),
         "Invalidenstraße does not span several areas": len(tree["Mitte"]["Street"]["Invalidenstraße"]) > 1,
         "Hauptstraße is not one result per Bezirk": sum("Hauptstraße" in ts.get("Street", {}) for ts in tree.values())

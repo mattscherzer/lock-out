@@ -1,15 +1,9 @@
-from pathlib import Path
-
 import pandas as pd
 import pytest
 
-from lockout.geo.lor import area_names, polygon_ids
-from lockout.lookup.generate import generate, generator_window
+from lockout.lookup.generate import generator_window
 from lockout.models.area_stats import area_stats, citywide_facts, confidence, confidence_thresholds
-from lockout.models.selectors import SELECTORS
-from lockout.pipeline.clean import clean, cutoff
-
-FIXTURE = Path(__file__).resolve().parent / "fixtures" / "fahrraddiebstahl_sample.csv"
+from lockout.pipeline.clean import cutoff
 
 
 def thefts(counts, value="1500", reason="Fahrraddiebstahl, schwerer Fall"):
@@ -81,43 +75,19 @@ def test_lock_defeated_share_is_citywide_only():
     assert "lock_defeated_share" not in area_stats(window, ["A", "B"]).columns
 
 
-def test_report_counts_match_the_generator():
-    raw = pd.read_csv(FIXTURE, encoding="iso-8859-1", dtype={"LOR": str})
-    cleaned = clean(raw[raw["LOR"] != "99999999"])
-    last_day = cutoff(cleaned)
-    areas = sorted(polygon_ids())
-    t = area_stats(generator_window(cleaned, last_day)[0], areas)
-    out = generate(
-        cleaned,
-        areas,
-        area_names(),
-        cleaned["ANGELEGT_AM"].max(),
-        last_day,
-        "sample.csv",
-        {s: {"pattern": "citywide pattern", "reason": "test"} for s in SELECTORS},
-    )
+def test_report_counts_match_the_generator(cleaned, areas, generated):
+    t = area_stats(generator_window(cleaned, cutoff(cleaned))[0], areas)
+    out = generated()
     assert t["reports_12m"].to_dict() == {lor: a["reports_12m"] for lor, a in out["areas"].items()}
     assert (t["confidence"] == "LOW").to_dict() == {
         lor: a["limited_data"] for lor, a in out["areas"].items()
     }  # the same line
 
 
-def test_the_generator_writes_each_areas_stats_and_the_citywide_facts():
-    raw = pd.read_csv(FIXTURE, encoding="iso-8859-1", dtype={"LOR": str})
-    cleaned = clean(raw[raw["LOR"] != "99999999"])
-    last_day = cutoff(cleaned)
-    areas = sorted(polygon_ids())
-    window = generator_window(cleaned, last_day)[0]
+def test_the_generator_writes_each_areas_stats_and_the_citywide_facts(cleaned, areas, generated):
+    window = generator_window(cleaned, cutoff(cleaned))[0]
     t = area_stats(window, areas)
-    out = generate(
-        cleaned,
-        areas,
-        area_names(),
-        cleaned["ANGELEGT_AM"].max(),
-        last_day,
-        "sample.csv",
-        {s: {"pattern": "citywide pattern", "reason": "test"} for s in SELECTORS},
-    )
+    out = generated()
     assert out["metadata"]["citywide_facts"] == citywide_facts(window)
     for lor, a in out["areas"].items():
         assert a["confidence"] == t.at[lor, "confidence"]

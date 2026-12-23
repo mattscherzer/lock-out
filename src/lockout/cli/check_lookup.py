@@ -1,4 +1,4 @@
-"""Check lookup files against the locked v1 JSON Schema (issue #40, roadmap WP 1.5 and M5).
+"""Check lookup files against the locked v1 JSON Schema.
 
 Run from the repo root: uv run python -m lockout.cli.check_lookup [file ...]
 With no file, checks data/processed/lookup_schema_v1.json and frontend/public/lookup_schema_v1.json.
@@ -15,11 +15,9 @@ def main() -> None:
     failed = False
     for path in sys.argv[1:] or [LOOKUP, PUBLIC_LOOKUP]:
         found = problems(load(path))
-        print(f"{'MISS' if found else 'pass'}  {path}")
-        for line in found[:20]:
-            print(f"      {line}")
+        print(f"{'MISS' if found else 'pass'}  {path}", *found[:20], sep="\n      ")
         failed |= bool(found)
-    sys.exit(1 if failed else 0)
+    sys.exit(failed)
 
 
 if __name__ == "__main__":

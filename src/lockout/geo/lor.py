@@ -1,10 +1,10 @@
 import json
-
-import pandas as pd
+from functools import cache
 
 from lockout.paths import POLYGONS
 
 
+@cache
 def _properties() -> list[dict]:
     return [f["properties"] for f in json.loads(POLYGONS.read_text(encoding="utf-8"))["features"]]
 
@@ -24,8 +24,3 @@ def area_names() -> dict[str, dict[str, str]]:
         }
         for p in _properties()
     }
-
-
-def bezirke() -> pd.Series:
-    """8-digit area id -> Bezirk name, from the planning-area polygons."""
-    return pd.Series({lor: n["bez_name"] for lor, n in area_names().items()})
