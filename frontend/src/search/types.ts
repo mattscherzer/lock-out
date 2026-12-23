@@ -2,7 +2,6 @@ export type PlaceKind = "postcode" | "station" | "street" | "area";
 export type Place = {
   label: string;
   kind: PlaceKind;
-  keys: string[];
   areas: { id: string; pct: number }[];
   sub?: string;
   ll?: [number, number];

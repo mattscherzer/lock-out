@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  buildHaystack,
   buildIndex,
   EXAMPLES,
   fold,
   parseQuery,
   buildRows,
   searchPlaces,
-  sortPlaces,
   bezirkLabel,
   MAX_AREAS_PER_RESULT,
   placeKey,
@@ -279,11 +279,11 @@ describe("ordering", () => {
   });
   it("sorts postcodes after everything else", () => {
     const places = [
-      { kind: "postcode", label: "x", keys: ["x"] },
-      { kind: "street", label: "x", keys: ["x"] },
-      { kind: "area", label: "x", keys: ["x"] },
+      { kind: "postcode", label: "x" },
+      { kind: "street", label: "x" },
+      { kind: "area", label: "x" },
     ] as Place[];
-    expect(sortPlaces(places, ["x"]).map((p) => p.kind)).toEqual(["area", "street", "postcode"]);
+    expect(buildHaystack(places).places.map((p) => p.kind)).toEqual(["area", "street", "postcode"]);
   });
 });
 

@@ -17,11 +17,11 @@ import {
   MAX_ROWS,
   parseQuery,
   placeKey,
+  prepareSearch,
   rank,
   searchPlaces,
-  statusText,
 } from "./places.ts";
-import { LocationRow } from "./LocationRow.tsx";
+import { keepFocus, LocationRow, RetryButton } from "./LocationRow.tsx";
 import { ExampleRows, ResultRows } from "./ResultRows.tsx";
 import { useLocate } from "./useLocate.ts";
 import { useStreets } from "./useStreets.ts";
@@ -53,13 +53,20 @@ const S = STRINGS.search;
 const ICON_PX = 22;
 const NOTE = "body-sm m-0 px-4 py-3 text-on-surface-variant";
 const LABEL = "body-sm m-0 px-4 pt-3 pb-1 font-semibold text-on-surface-variant";
-const MESSAGE = "body-sm p-6 text-on-surface-variant";
-const MESSAGE_TITLE = "body-lg m-0 mb-1 font-semibold";
 const ICON_BOX = "grid size-tap-target flex-none place-items-center text-on-surface-variant";
 const SKELETON_ROW = "box-border flex min-h-16 items-center gap-3 px-4 py-2";
 const PULSE = "animate-pulse bg-surface-container motion-reduce:animate-none";
 const HINTS =
   "body-sm hidden flex-none gap-4 border-t border-outline-variant bg-surface px-4 py-3 text-on-surface-variant min-[900px]:flex";
+
+function Message({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="p-6 body-sm text-on-surface-variant">
+      <p className="m-0 mb-1 body-lg font-semibold text-on-surface">{title}</p>
+      <p className="m-0 mb-1">{body}</p>
+    </div>
+  );
+}
 
 const subscribeWide = (cb: () => void) => {
   const m = window.matchMedia?.(WIDE);
@@ -98,13 +105,9 @@ export function AreaSearch({
     () => ((window.matchMedia?.(WIDE).matches ?? true) ? MAX_ROWS.wide : MAX_ROWS.mobile),
     () => MAX_ROWS.wide,
   );
-  const {
-    loading: streetsLoading,
-    error: streetsError,
-    slow,
-    load: loadNow,
-  } = useStreets(loadStreets);
+  const streets = useStreets(loadStreets);
   useVisualViewport();
+  useEffect(() => void prepareSearch(index), [index]);
   const locator = useLocate({
     open,
     find: locate,
@@ -144,7 +147,8 @@ export function AreaSearch({
   const searchText = showingSelection && chosen?.id === selected ? chosen.query : text;
   const { text: query, houseNumber } = parseQuery(searchText);
   const { all, rows, overflow } = useMemo(() => {
-    const places = query.trim() ? searchPlaces(index, query) : [];
+    // re-ranking around the selection needs every match, a plain search only what fits
+    const places = searchPlaces(index, query, showingSelection ? undefined : limit + 1);
     if (showingSelection && selected)
       places.sort((a, b) => rank(a, selected, chosen?.place) - rank(b, selected, chosen?.place));
     const { rows: all, overflow } = buildRows(places, limit, expanded);
@@ -158,6 +162,7 @@ export function AreaSearch({
     : -1;
   const empty = open && (probing || !query.trim()); // nothing typed: offer the examples
   const count = empty ? EXAMPLES.length : rows.length;
+  const listed = open && count > 0;
   const current = Math.min(active ?? Math.max(picked, 0), count - 1);
   const shown = open && !probing && !!query.trim();
   const row = shown && active !== null ? rows[current] : undefined;
@@ -178,8 +183,7 @@ export function AreaSearch({
   const tooShort = query.trim().length < 2; // searchPlaces needs two characters
 
   useEffect(() => {
-    if ((shown || empty) && count)
-      document.getElementById(`${id}-${current}`)?.scrollIntoView?.({ block: "nearest" });
+    if (listed) document.getElementById(`${id}-${current}`)?.scrollIntoView?.({ block: "nearest" });
   });
   // after a keyboard pick or Esc the field shows the area name selected, so typing replaces it
   const reselect = useRef(false);
@@ -188,12 +192,24 @@ export function AreaSearch({
     reselect.current = false;
   });
 
-  // the area found from the position: selected like a picked area, with no place it was found by
-  const pickArea = (id: string, ll: [number, number]) => {
-    setChosen(undefined);
+  const leaveList = () => {
     setDraft(null);
     setOpen(false);
     setActive(null);
+  };
+
+  // typing, clearing and the examples: a new text from the top of the list, which drops a pending position
+  const startOver = (typed: string) => {
+    locator.reset();
+    setDraft(typed);
+    setActive(null);
+    setOpen(true);
+  };
+
+  // the area found from the position: selected like a picked area, with no place it was found by
+  const pickArea = (id: string, ll: [number, number]) => {
+    setChosen(undefined);
+    leaveList();
     setAnnounce(S.location.live.selected(areas[id]?.name ?? ""));
     if (document.activeElement === input.current) input.current?.blur();
     else if (panel.current?.contains(document.activeElement)) {
@@ -206,21 +222,17 @@ export function AreaSearch({
   };
 
   const choose = (r: Row, pointer = false) => {
-    if (r.type === "more") return setExpanded((e) => new Set(e).add(placeKey(r.place)));
+    const place = placeKey(r.place);
+    if (r.type === "more") return setExpanded((e) => new Set(e).add(place));
     if (r.type !== "area") return;
     locator.reset();
-    setChosen({ id: r.id, query: searchText, place: placeKey(r.place) });
-    setDraft(null);
-    setOpen(false);
-    setActive(null);
-    onSelect(
-      r.id,
-      r.place.kind === "area"
-        ? null
-        : { kind: r.place.kind, label: r.place.label, pct: r.pct, ll: r.place.ll },
-    );
-    if (!pointer) reselect.current = true;
-    if (pointer) input.current?.blur(); // a tap must not leave the soft keyboard over the map; Enter keeps focus for the keyboard user
+    setChosen({ id: r.id, query: searchText, place });
+    leaveList();
+    const { kind, label, ll } = r.place;
+    onSelect(r.id, kind === "area" ? null : { kind, label, pct: r.pct, ll });
+    if (pointer)
+      input.current?.blur(); // a tap must not leave the soft keyboard over the map; Enter keeps focus for the keyboard user
+    else reselect.current = true;
   };
 
   const onFocus = () => {
@@ -234,20 +246,14 @@ export function AreaSearch({
     retrying.current = false;
     setActive(null);
     setOpen(true);
-    loadNow();
+    streets.load();
   };
 
   // the button unmounts once the load starts: hand focus back to the field so the keyboard user stays in the search
   const retry = () => {
-    loadNow();
+    streets.load();
     retrying.current = true;
     input.current?.focus();
-  };
-
-  const pickExample = (label: string) => {
-    locator.reset();
-    setDraft(label);
-    setActive(null);
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -261,32 +267,32 @@ export function AreaSearch({
       e.preventDefault();
       return setOpen(true);
     }
-    if (!(shown || empty) || !count) return;
+    if (!listed) return;
     if (step) {
       e.preventDefault();
       setActive((current + step + count) % count);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (empty) pickExample(EXAMPLES[current].label);
+      if (empty) startOver(EXAMPLES[current].label);
       else choose(rows[current]);
     }
   };
 
-  const status = shown
-    ? statusText({ tooShort, error: streetsError, loading: streetsLoading, results: rows.length })
-    : "";
-
-  // what the location row says, for the live region; the typed-search status and the "Selected" line come first
-  const locateLive = (() => {
-    if (!empty) return "";
+  const searching = shown && !tooShort;
+  const waiting = streets.loading && streets.slow;
+  // what the live region says about the typed search, else about the location row
+  const status = () => {
+    if (shown) {
+      if (tooShort) return S.live.tooShort;
+      if (streets.error) return "";
+      if (streets.loading) return S.live.searching;
+      return rows.length ? S.live.results(rows.length) : S.live.none;
+    }
+    if (announce || !empty) return "";
     if (locator.noArea) return `${S.location.noAreaTitle}. ${S.location.noAreaBody}`;
-    return {
-      wait: S.location.live.waiting,
-      fail: S.location.failed,
-      denied: S.location.denied,
-      ready: "",
-    }[locator.view];
-  })();
+    const { live, failed, denied } = S.location;
+    return { wait: live.waiting, fail: failed, denied, ready: "" }[locator.view];
+  };
 
   return (
     <div
@@ -297,9 +303,9 @@ export function AreaSearch({
       <div className="area-search-field">
         <button
           type="button"
-          className="area-search-back"
+          className="area-search-back hover-tint"
           aria-label={S.closeLabel}
-          onMouseDown={(e) => e.preventDefault()}
+          onMouseDown={keepFocus}
           onClick={() => {
             locator.reset();
             close();
@@ -316,21 +322,18 @@ export function AreaSearch({
           type="text"
           role="combobox"
           className="body-lg font-medium"
-          aria-expanded={(shown || empty) && count > 0}
+          aria-expanded={listed}
           aria-controls={`${id}-list`}
           aria-autocomplete="list"
-          aria-activedescendant={(shown || empty) && count ? `${id}-${current}` : undefined}
+          aria-activedescendant={listed ? `${id}-${current}` : undefined}
           aria-label={S.inputLabel}
           placeholder={S.placeholder}
           autoComplete="off"
           spellCheck={false}
           value={text}
           onChange={(e) => {
-            locator.reset();
             setProbing(false);
-            setDraft(e.target.value);
-            setActive(null);
-            setOpen(true);
+            startOver(e.target.value);
           }}
           onFocus={onFocus}
           onMouseUp={(e) => {
@@ -341,22 +344,19 @@ export function AreaSearch({
           onBlur={() => (justFocused.current = false)}
           onKeyDown={onKeyDown}
         />
-        {slow && streetsLoading && (
+        {waiting && (
           <span className={ICON_BOX} aria-hidden>
             <LoaderCircle className="animate-spin motion-reduce:animate-none" size={ICON_PX} />
           </span>
         )}
-        {text && !(slow && streetsLoading) && (
+        {text && !waiting && (
           <button
             type="button"
-            className="area-search-clear"
+            className="hover-tint"
             aria-label={S.clearLabel}
-            onMouseDown={(e) => e.preventDefault()}
+            onMouseDown={keepFocus}
             onClick={() => {
-              locator.reset();
-              setDraft("");
-              setActive(null);
-              setOpen(true);
+              startOver("");
               onClear();
               input.current?.focus();
             }}
@@ -368,18 +368,16 @@ export function AreaSearch({
       <div ref={panel} className="area-search-panel" hidden={!open}>
         {houseNumber && <p className={NOTE}>{S.houseNumber}</p>}
         {shown && tooShort && <p className={NOTE}>{S.tooShort}</p>}
-        {shown && !tooShort && streetsError && (
-          <div className={`area-search-error ${MESSAGE}`} role="alert">
-            <p className={`${MESSAGE_TITLE} text-error`}>
+        {searching && streets.error && (
+          <div className="p-6 body-sm text-on-surface-variant" role="alert">
+            <p className="m-0 mb-1 body-lg font-semibold text-error">
               {rows.length ? S.errorWithRows : S.errorNoRows}
             </p>
             <p className="m-0 mb-1">{S.errorBody}</p>
-            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={retry}>
-              {S.retry}
-            </button>
+            <RetryButton className="area-search-retry mt-3" onClick={retry} />
           </div>
         )}
-        {shown && !tooShort && !rows.length && streetsLoading && slow && (
+        {searching && !rows.length && waiting && (
           <ul className="area-search-skeleton" aria-hidden>
             {[0, 1, 2].map((i) => (
               <li key={i} className={SKELETON_ROW}>
@@ -393,10 +391,7 @@ export function AreaSearch({
           </ul>
         )}
         {empty && locator.noArea && (
-          <div className={MESSAGE}>
-            <p className={`${MESSAGE_TITLE} text-on-surface`}>{S.location.noAreaTitle}</p>
-            <p className="m-0">{S.location.noAreaBody}</p>
-          </div>
+          <Message title={S.location.noAreaTitle} body={S.location.noAreaBody} />
         )}
         {empty && locator.supported && (
           <LocationRow
@@ -409,21 +404,18 @@ export function AreaSearch({
           />
         )}
         {empty && <p className={LABEL}>{S.tryTitle}</p>}
-        {shown && !tooShort && !rows.length && !streetsLoading && !streetsError && (
-          <div className={MESSAGE}>
-            <p className={`${MESSAGE_TITLE} text-on-surface`}>{S.notFound(query.trim())}</p>
-            <p className="m-0 mb-1">{S.berlinOnly}</p>
-          </div>
+        {searching && !rows.length && !streets.loading && !streets.error && (
+          <Message title={S.notFound(query.trim())} body={S.berlinOnly} />
         )}
         <ul
           id={`${id}-list`}
           role="listbox"
           aria-label={empty ? S.examplesLabel : S.areasLabel}
           hidden={!count}
-          onMouseDown={(e) => e.preventDefault()}
+          onMouseDown={keepFocus}
         >
           {empty && (
-            <ExampleRows idPrefix={id} current={current} onPick={pickExample} onHover={setActive} />
+            <ExampleRows idPrefix={id} current={current} onPick={startOver} onHover={setActive} />
           )}
           {!empty && (
             <ResultRows
@@ -446,7 +438,7 @@ export function AreaSearch({
         </div>
       </div>
       <div className="sr-only" role="status" aria-live="polite">
-        {status || announce || locateLive}
+        {status() || announce}
       </div>
     </div>
   );

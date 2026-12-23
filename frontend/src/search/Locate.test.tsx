@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { STRINGS } from "../strings.ts";
 import { AreaSearch, type AreaSearchHandle } from "./AreaSearch.tsx";
 import { buildIndex } from "./places.ts";
+import { field, focus, Harness, type Overrides } from "./testHarness.tsx";
 
 const L = STRINGS.search.location;
 const areas = { a1: { name: "Charitéviertel", bzr_name: "Mitte" } };
@@ -46,33 +47,12 @@ afterEach(() => vi.unstubAllGlobals());
 // 52.5 / 13.4 is in a1; anything else is in no area
 const find = (lat: number, lon: number) => (lat === 52.5 && lon === 13.4 ? "a1" : null);
 
-function Harness({
-  onSelect = vi.fn(),
-  onPosition,
-}: {
-  onSelect?: (id: string, c: unknown) => void;
-  onPosition?: (ll: [number, number]) => void;
-}) {
-  const [selected, setSelected] = useState<string | null>(null);
-  return (
-    <AreaSearch
-      index={index}
-      areas={areas}
-      selected={selected}
-      locate={find}
-      onPosition={onPosition}
-      onSelect={(id, c) => {
-        setSelected(id);
-        onSelect(id, c);
-      }}
-      onClear={() => setSelected(null)}
-    />
-  );
-}
-const field = () => screen.getByRole("combobox") as HTMLInputElement;
-const open = async () => {
-  render(<Harness />);
-  await act(async () => fireEvent.focus(field()));
+const show = (props: Overrides = {}) =>
+  render(<Harness index={index} areas={areas} locate={find} {...props} />);
+const open = async (props?: Overrides) => {
+  const view = show(props);
+  await focus();
+  return view;
 };
 const row = () => screen.getByRole("button", { name: new RegExp(`${L.title}|${L.waitTitle}`) });
 const tap = async () => act(async () => fireEvent.click(row()));
@@ -86,8 +66,7 @@ it("is not asked on load or on open, even when permission is granted", async () 
 
 it("has no row without the Geolocation API or without a finder", async () => {
   vi.stubGlobal("navigator", {});
-  render(<Harness />);
-  await act(async () => fireEvent.focus(field()));
+  await open();
   expect(screen.queryByText(L.title)).toBeNull();
 });
 
@@ -100,8 +79,7 @@ it("shows the row above the examples", async () => {
 it("found: selects the area like a picked result and reports the position", async () => {
   const onSelect = vi.fn();
   const onPosition = vi.fn();
-  render(<Harness onSelect={onSelect} onPosition={onPosition} />);
-  await act(async () => fireEvent.focus(field()));
+  await open({ onSelect, onPosition });
   answer({ ok: [52.5, 13.4] });
   await tap();
   expect(getCurrentPosition).toHaveBeenCalledOnce();
@@ -125,8 +103,7 @@ it("waiting: spinner in the row, row stays, field stays editable, a second tap d
 
 it("typing while waiting drops the late answer", async () => {
   const onSelect = vi.fn();
-  render(<Harness onSelect={onSelect} />);
-  await act(async () => fireEvent.focus(field()));
+  await open({ onSelect });
   let deliver!: PositionCallback;
   getCurrentPosition.mockImplementation((ok: PositionCallback) => (deliver = ok));
   await tap();
@@ -248,7 +225,7 @@ it("a newer selection from elsewhere drops the answer still on its way", async (
     );
   }
   render(<Outer />);
-  await act(async () => fireEvent.focus(field()));
+  await focus();
   let deliver!: PositionCallback;
   getCurrentPosition.mockImplementation((ok: PositionCallback) => (deliver = ok));
   await tap();
@@ -258,15 +235,14 @@ it("a newer selection from elsewhere drops the answer still on its way", async (
 });
 
 it("clears a stale denied once the setting was changed while the list was closed", async () => {
-  const { unmount } = render(<Harness />);
-  await act(async () => fireEvent.focus(field()));
+  const { unmount } = await open();
   answer({ fail: 1 });
   permission.state = "denied";
   await tap();
   expect(row().textContent).toContain(L.denied);
   fireEvent.keyDown(field(), { key: "Escape" });
   permission.state = "granted";
-  await act(async () => fireEvent.focus(field()));
+  await focus();
   expect(row().textContent).toBe(`${L.title}${L.ready}`);
   unmount();
 });
@@ -286,8 +262,7 @@ it("does not wait for a permission read that never settles", async () => {
     geolocation: { getCurrentPosition },
     permissions: { query: vi.fn(() => new Promise(() => {})) },
   });
-  render(<Harness />);
-  await act(async () => fireEvent.focus(field()));
+  await open();
   answer({ fail: 2 });
   await act(async () => fireEvent.click(row()));
   await act(async () => vi.advanceTimersByTimeAsync(1_500));
@@ -297,25 +272,14 @@ it("does not wait for a permission read that never settles", async () => {
 
 it("hides the row on an insecure page", async () => {
   vi.stubGlobal("isSecureContext", false);
-  render(<Harness />);
-  await act(async () => fireEvent.focus(field()));
+  await open();
   expect(screen.queryByText(L.title)).toBeNull();
 });
 
 it("the map button: locates through the handle with the list closed, then selects", async () => {
   const ref = createRef<AreaSearchHandle>();
   const onSelect = vi.fn();
-  render(
-    <AreaSearch
-      ref={ref}
-      index={index}
-      areas={areas}
-      selected={null}
-      onSelect={onSelect}
-      onClear={vi.fn()}
-      locate={find}
-    />,
-  );
+  show({ ref, onSelect });
   answer({ ok: [52.5, 13.4] });
   await act(async () => ref.current!.locate());
   expect(getCurrentPosition).toHaveBeenCalledOnce();
@@ -325,7 +289,7 @@ it("the map button: locates through the handle with the list closed, then select
 it("reports a blocked permission on load, before the list is ever opened", async () => {
   permission.state = "denied";
   const onDenied = vi.fn();
-  render(<AreaSearch index={index} areas={areas} selected={null} onSelect={vi.fn()} onClear={vi.fn()} locate={find} onDenied={onDenied} />); // prettier-ignore
+  show({ onDenied });
   await act(async () => {});
   expect(onDenied).toHaveBeenLastCalledWith(true);
 });
@@ -336,7 +300,7 @@ it.each([
   ["lucide-locate-off", false, "denied"],
 ] as const)("the row shows %s", async (icon, located, state) => {
   permission.state = state;
-  render(<AreaSearch index={index} areas={areas} selected={null} onSelect={vi.fn()} onClear={vi.fn()} locate={find} located={located} />); // prettier-ignore
+  show({ located });
   fireEvent.focus(screen.getByRole("combobox"));
   await act(async () => {});
   expect(document.querySelector(`.area-search-locate-row svg.${icon}`)).not.toBeNull();
@@ -346,7 +310,7 @@ const mapButton = async (
   ref: React.RefObject<AreaSearchHandle | null>,
   selected: string | null = null,
 ) => {
-  render(<AreaSearch ref={ref} index={index} areas={areas} selected={selected} onSelect={vi.fn()} onClear={vi.fn()} locate={find} />); // prettier-ignore
+  show({ ref, selected });
   await act(async () => {});
 };
 

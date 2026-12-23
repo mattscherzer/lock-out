@@ -78,10 +78,6 @@
   place-items: center;
 }
 
-.area-search button:hover {
-  background: color-mix(in srgb, var(--on-surface) calc(var(--state-hover) * 100%), transparent);
-}
-
 .area-search button:focus-visible {
   outline: 0;
   box-shadow: var(--focus-ring);
@@ -113,19 +109,16 @@
   list-style: none;
 }
 
-.area-search .area-search-error button {
+.area-search .area-search-retry {
   width: auto;
-  height: var(--tap-target);
-  margin-top: var(--space-3);
   padding: 0 var(--space-5);
-  border-radius: var(--radius-full);
   background: var(--primary);
   color: var(--on-primary);
   font: inherit;
   font-weight: 600;
 }
 
-.area-search .area-search-error button:hover {
+.area-search .area-search-retry:hover {
   background: color-mix(in srgb, var(--primary), var(--on-primary) calc(var(--state-hover) * 100%));
 }
 
@@ -148,21 +141,6 @@
   color: inherit;
 }
 
-.area-search .area-search-locate-retry {
-  width: auto;
-  height: var(--tap-target);
-  margin-right: var(--space-4);
-  padding: 0 var(--space-5);
-  background: var(--primary);
-  color: var(--on-primary);
-  font: inherit;
-  font-weight: 600;
-}
-
-.area-search .area-search-locate-retry:hover {
-  background: color-mix(in srgb, var(--primary), var(--on-primary) calc(var(--state-hover) * 100%));
-}
-
 @media (width >= 600px) and (width <= 899px) {
   .area-search {
     width: 360px;
@@ -180,8 +158,7 @@
     position: fixed;
     inset: auto 0 0;
     top: var(--vv-top, 0);
-    width: auto;
-    box-sizing: border-box; /* reaches the screen edge so the map never shows under the keyboard or Safari's bars */
+    width: auto; /* reaches the screen edge so the map never shows under the keyboard or Safari's bars */
     padding-bottom: var(--vv-covered, 0); /* the content stays in the visible area */
     border-radius: 0;
     box-shadow: none;
@@ -190,9 +167,7 @@
   }
 
   .area-search[data-open] .area-search-field {
-    height: 56px;
     flex: none;
-    border-bottom: var(--border-1) solid var(--outline-variant);
   }
 
   .area-search[data-open] button.area-search-back {

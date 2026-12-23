@@ -3,9 +3,8 @@
 import type { Areas } from "../domain/lookup.ts";
 import { STRINGS } from "../strings.ts";
 import type { Gazetteer, Share, StreetsFile } from "../data/files.ts";
-import type { Index, Place, PlaceKind, Row } from "./types.ts";
+import type { Index, Place, Row } from "./types.ts";
 
-// Proposals to tune after the usability test (#67).
 export const MAX_AREAS_PER_RESULT = 3; // the rest sit behind one "+N more areas" row
 export const MAX_ROWS = { mobile: 8, wide: 10 };
 
@@ -13,80 +12,74 @@ export const bezirkLabel = (s: string) => s.replace(/^\d+\s*-\s*/, "");
 export const LOADING_DELAY_MS = 300; // a reply faster than this never flashes the loading rows
 
 // Fixed quick filters for the empty field, one per kind and across Bezirke; places.test.ts checks each against the shipped data.
+const example = <K extends keyof typeof STRINGS.search.kind>(label: string, kind: K) => ({
+  label,
+  kind,
+  word: STRINGS.search.kind[kind],
+});
 export const EXAMPLES = [
-  { label: "Kurfürstendamm", kind: "street", word: STRINGS.search.kind.street },
-  { label: "12043", kind: "postcode", word: STRINGS.search.kind.postcode },
-  { label: "Hermannplatz", kind: "station", word: STRINGS.search.kind.station },
-  { label: "Kollwitzplatz", kind: "area", word: STRINGS.search.kind.area },
-  { label: "Großer Müggelsee", kind: "water", word: STRINGS.search.kind.water },
-] as const;
+  example("Kurfürstendamm", "street"),
+  example("12043", "postcode"),
+  example("Hermannplatz", "station"),
+  example("Kollwitzplatz", "area"),
+  example("Großer Müggelsee", "water"),
+];
 
 const UMLAUTS: Record<string, string> = { ä: "ae", ö: "oe", ü: "ue" };
 
 // Plain fold drops diacritics ("müller" -> "muller"); expanded writes umlauts out ("mueller").
+// Line breaks survive, so thousands of names fold in one pass.
 export const fold = (s: string, expandUmlauts = false) =>
   (expandUmlauts ? s.toLowerCase().replace(/[äöü]/g, (c) => UMLAUTS[c]) : s.toLowerCase())
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[̀-ͯ]+/g, "")
     .replace(/ß/g, "ss")
     .replace(/str\./g, "strasse")
-    .replace(/[^a-z0-9 ]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-// English speakers type "muller", Germans "mueller": both must find "Müller". A place keeps both forms
-// and a query matches against either, so "neue" still doesn't match "Neukölln".
-const foldBoth = (s: string) => [...new Set([fold(s), fold(s, true)])];
+    .replace(/[^a-z0-9\n]+/g, " ")
+    .replace(/^ | $/gm, "");
 
 // "Invalidenstraße 43": there is no house-number data, so search the street part and say so.
 export function parseQuery(q: string) {
   const m = q.trim().match(/^(.*\D)\s+\d+(?:\s*[-/]\s*\d+)?\s*[a-z]?$/i);
-  return m ? { text: m[1], houseNumber: true } : { text: q, houseNumber: false };
+  return { text: m ? m[1] : q, houseNumber: !!m };
 }
 
-const placeIn = (
-  areas: Areas,
-  label: string,
-  kind: PlaceKind,
-  list: Share[],
-  extra: Partial<Place> = {},
-): Place => ({
-  label,
-  kind,
-  keys: foldBoth(label),
-  areas: list
-    .filter(([id]) => id in areas)
-    .map(([id, pct]) => ({ id, pct }))
-    .sort((a, b) => b.pct - a.pct), // largest share first; the file does not guarantee it
-  ...extra,
-});
+const known = (areas: Areas, shares: Share[]) => {
+  const list: Place["areas"] = [];
+  for (const [id, pct] of shares) if (id in areas) list.push({ id, pct });
+  return list.length > 1 ? list.sort((a, b) => b.pct - a.pct) : list; // largest share first; the file does not guarantee it
+};
 const kept = (places: Place[]) => places.filter((p) => p.areas.length > 0);
+const byName = new Intl.Collator("de").compare;
 
 // Streets come separately (streetPlaces) because their file is fetched on the first search.
-export function buildIndex(gazetteer: Gazetteer, areas: Areas): Index {
-  const place = (label: string, kind: PlaceKind, list: Share[], extra: Partial<Place> = {}) =>
-    placeIn(areas, label, kind, list, extra);
-  const byName = Object.entries(areas)
-    .map(([id, a]) =>
-      place(a.name, "area", [[id, 100]], {
-        keys: foldBoth(`${a.name} ${a.bzr_name}`),
-        detail: a.bzr_name,
-      }),
-    )
-    .sort((a, b) => a.label.localeCompare(b.label, "de"));
-  return {
-    postcode: kept(
-      Object.entries(gazetteer.plz).map(([plz, list]) => place(plz, "postcode", list)),
-    ),
-    station: kept(
-      gazetteer.stations.map(([name, kind, id, lat, lon]) =>
-        place(name, "station", [[id, 100]], { sub: kind, ll: [lat, lon] }),
-      ),
-    ),
-    street: [],
-    area: byName,
-  };
-}
+export const buildIndex = (gazetteer: Gazetteer, areas: Areas): Index => ({
+  postcode: kept(
+    Object.entries(gazetteer.plz).map(([label, shares]) => ({
+      label,
+      kind: "postcode",
+      areas: known(areas, shares),
+    })),
+  ),
+  station: kept(
+    gazetteer.stations.map(([label, sub, id, lat, lon]) => ({
+      label,
+      kind: "station",
+      areas: known(areas, [[id, 100]]),
+      sub,
+      ll: [lat, lon],
+    })),
+  ),
+  street: [],
+  area: Object.entries(areas)
+    .map(([id, a]): Place => ({
+      label: a.name,
+      kind: "area",
+      areas: [{ id, pct: 100 }],
+      detail: a.bzr_name,
+    }))
+    .sort((a, b) => byName(a.label, b.label)),
+});
 
 export function streetPlaces(file: StreetsFile | null | undefined, areas: Areas): Place[] {
   const { ids, streets } = file ?? {};
@@ -94,16 +87,9 @@ export function streetPlaces(file: StreetsFile | null | undefined, areas: Areas)
   const places: Place[] = [];
   for (const [bezirk, types] of Object.entries(streets))
     for (const [type, names] of Object.entries(types))
-      for (const [name, coded] of Object.entries(names)) {
-        places.push(
-          placeIn(
-            areas,
-            name,
-            "street",
-            coded.map(([i, pct]): Share => [ids[i], pct]),
-            { type, bezirk },
-          ),
-        );
+      for (const label in names) {
+        const shares = names[label].map(([i, pct]): Share => [ids[i], pct]);
+        places.push({ label, kind: "street", areas: known(areas, shares), type, bezirk });
       }
   return kept(places);
 }
@@ -119,88 +105,105 @@ export function buildRows(
 ) {
   const rows: Row[] = [];
   let cap = limit; // grows for an expanded place: asking for all areas must not cut them
-  let overflow = false;
   for (const place of places) {
-    const multi = place.areas.length > 1;
+    const all = place.areas.length;
+    const label = all > 1 ? 1 : 0;
     const open = expanded.has(placeKey(place));
-    let shown = open ? place.areas : place.areas.slice(0, MAX_AREAS_PER_RESULT);
-    if (open) cap = Math.max(cap, rows.length + (multi ? 1 : 0) + shown.length); // never trimmed, whatever came before it
-    const room = cap - rows.length - (multi ? 1 : 0); // rows left for this place's areas and its "+N more"
-    if (room < 1 || (multi && room < 2)) {
-      overflow = true;
-      break;
-    }
+    if (open) cap = Math.max(cap, rows.length + label + all); // never trimmed, whatever came before it
+    const room = cap - rows.length - label; // rows left for this place's areas and its "+N more"
+    if (room < 1 + label) return { rows, overflow: true };
+    let shown = open ? all : Math.min(all, MAX_AREAS_PER_RESULT);
     // a place that does not fit loses areas, never its "+N more" row, so the rest stays reachable
-    if (shown.length + (shown.length < place.areas.length ? 1 : 0) > room)
-      shown = shown.slice(0, Math.max(room - 1, 1));
-    if (multi) rows.push({ type: "label", place });
-    for (const { id, pct } of shown)
-      rows.push({ type: "area", place, id, pct: multi ? pct : null });
-    if (shown.length < place.areas.length)
-      rows.push({ type: "more", place, n: place.areas.length - shown.length });
+    if (shown + (shown < all ? 1 : 0) > room) shown = Math.max(room - 1, 1);
+    if (label) rows.push({ type: "label", place });
+    for (const { id, pct } of place.areas.slice(0, shown))
+      rows.push({ type: "area", place, id, pct: label ? pct : null });
+    if (shown < all) rows.push({ type: "more", place, n: all - shown });
   }
-  return { rows, overflow };
+  return { rows, overflow: false };
 }
 
-const hits = (ns: string[], test: (k: string, n: string) => boolean) => (p: Place) =>
-  p.keys.some((k) => ns.some((n) => test(k, n)));
-// Open: prefix matches first, then area, station, street, other named places, postcode; shorter names first.
 export const isPlainStreet = (p: Place) => p.kind === "street" && (!p.type || p.type === "Street");
-const kindOrder = (p: Place) =>
-  p.kind === "area"
-    ? 0
-    : p.kind === "station"
-      ? 1
-      : isPlainStreet(p)
-        ? 2
-        : p.kind === "street"
-          ? 3
-          : 4;
-export function sortPlaces(places: Place[], ns: string[]) {
-  const prefix = hits(ns, (k, n) => k.startsWith(n));
-  return places
-    .map((p) => ({ p, pre: Number(!prefix(p)) }))
-    .sort(
-      (a, b) =>
-        a.pre - b.pre || kindOrder(a.p) - kindOrder(b.p) || a.p.keys[0].length - b.p.keys[0].length,
-    )
-    .map(({ p }) => p);
+const KIND_ORDER = { area: 0, station: 1, street: 2, postcode: 4 };
+const NAMED_PLACE = 3; // squares, waters, motorways: after the plain streets
+
+type Haystack = {
+  places: Place[]; // area, station, street, other named places, postcode; shorter names first
+  text: string; // every folded spelling on its own line, in that order
+  starts: number[]; // per line: where it starts in text, and the position of its place
+  owners: number[];
+};
+// English speakers type "muller", Germans "mueller": both must find "Müller". A place keeps both spellings
+// and a query matches against either, so "neue" still doesn't match "Neukölln".
+export function buildHaystack(unsorted: Place[]): Haystack {
+  const names = unsorted.map((p) => (p.detail ? `${p.label} ${p.detail}` : p.label));
+  const plain = fold(names.join("\n")).split("\n");
+  const umlauts = names.flatMap((name, i) => (/[äöü]/i.test(name) ? i : []));
+  const written = fold(umlauts.map((i) => names[i]).join("\n"), true).split("\n");
+  const second = new Map(umlauts.map((i, n) => [i, written[n]]));
+  // one number per place (kind, length, position) sorts far faster than a comparator
+  const order = Float64Array.from(unsorted, (p, i) => {
+    const kind = p.kind === "street" && !isPlainStreet(p) ? NAMED_PLACE : KIND_ORDER[p.kind];
+    return (kind * 1e4 + plain[i].length) * 1e6 + i;
+  }).sort();
+  const starts: number[] = [];
+  const owners: number[] = [];
+  let text = "";
+  const add = (spelling: string, place: number) => {
+    starts.push(text.length);
+    owners.push(place);
+    text += `\n${spelling}`;
+  };
+  const places = Array.from(order, (key, place) => {
+    const i = key % 1e6;
+    add(plain[i], place);
+    if (second.has(i)) add(second.get(i)!, place);
+    return unsorted[i];
+  });
+  starts.push(text.length);
+  return { places, text, starts, owners };
 }
 
-export function searchPlaces(index: Index, text: string) {
-  const ns = foldBoth(text);
-  if (ns[0].length < 2) return [];
-  if (/^\d+$/.test(ns[0]))
-    return sortPlaces(index.postcode.filter(hits(ns, (k, n) => k.startsWith(n))), ns);
-  const matching = (places: Place[]) => places.filter(hits(ns, (k, n) => k.includes(n)));
-  return sortPlaces(
-    [...matching(index.area), ...matching(index.station), ...matching(index.street)],
-    ns,
-  );
+// positions of the first max places with needle in a spelling; a needle that starts with "\n" matches prefixes only
+function find({ text, starts, owners }: Haystack, needle: string, max: number) {
+  const found: number[] = [];
+  for (let at = text.indexOf(needle), line = 0; at >= 0 && found.length < max;) {
+    while (starts[line + 1] <= at) line++;
+    if (found.at(-1) !== owners[line]) found.push(owners[line]);
+    at = text.indexOf(needle, starts[line + 1]);
+  }
+  return found;
+}
+
+const haystacks = new WeakMap<Index, { digits: Haystack; names: Haystack }>();
+
+// called when the data arrives, so the first typed letter does not wait for it
+export function prepareSearch(index: Index) {
+  let built = haystacks.get(index);
+  if (!built) {
+    const names = [...index.area, ...index.station, ...index.street];
+    built = { digits: buildHaystack(index.postcode), names: buildHaystack(names) };
+    haystacks.set(index, built);
+  }
+  return built;
+}
+
+// Prefix matches first. max: stop early when only the top of the list is shown.
+export function searchPlaces(index: Index, text: string, max = Infinity) {
+  const needles = [...new Set([fold(text), fold(text, true)])];
+  if (needles[0].length < 2) return [];
+  const built = prepareSearch(index);
+  const digits = /^\d+$/.test(needles[0]);
+  const haystack = digits ? built.digits : built.names;
+  const matches = (before: string) =>
+    needles.flatMap((n) => find(haystack, before + n, max)).sort((a, b) => a - b);
+  const found = new Set([...matches("\n"), ...(digits ? [] : matches(""))]);
+  return [...found].slice(0, max).map((i) => haystack.places[i]);
 }
 
 // the place of the picked row first so Enter keeps it, then places in the same area
-export const rank = (p: Place, selected: string, picked?: string) =>
-  placeKey(p) === picked
-    ? 0
-    : p.areas.some((a) => a.id === selected)
-      ? p.kind === "area"
-        ? 1
-        : 2
-      : 3;
-
-export const statusText = (s: {
-  tooShort: boolean;
-  error: boolean;
-  loading: boolean;
-  results: number;
-}) =>
-  s.tooShort
-    ? STRINGS.search.live.tooShort
-    : s.error
-      ? ""
-      : s.loading
-        ? STRINGS.search.live.searching
-        : s.results
-          ? STRINGS.search.live.results(s.results)
-          : STRINGS.search.live.none;
+export const rank = (p: Place, selected: string, picked?: string) => {
+  if (placeKey(p) === picked) return 0;
+  if (!p.areas.some((a) => a.id === selected)) return 3;
+  return p.kind === "area" ? 1 : 2;
+};
