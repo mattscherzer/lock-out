@@ -1,6 +1,6 @@
 name: Release
 
-# Mid-week; the Monday refresh PR has had two days to merge (it only ships once frontend/public/lookup_schema_v1.json is regenerated, see README).
+# Mid-week; the Monday refresh PR has had two days to merge.
 on:
   schedule:
     - cron: "0 6 * * 3"
