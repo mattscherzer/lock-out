@@ -8,7 +8,7 @@ LockOut is a map-first geospatial web application that helps urban cyclists see 
 
 There is no server and no API. The product is the static `lookup_schema_v1.json` plus the polygons, both read by the frontend in the browser.
 
-In the committed lookup (reports up to 24 Oct 2026, 12-month window 11 Oct 2025 to 10 Oct 2026), 8 of the 542 areas have no street theft at all in the cleaned data; they are shrunk toward their parent and flagged `no_record`. A further 6 areas have thefts in the data but none in the 12-month window.
+As of the lookup with reports up to 24 Oct 2026 (12-month window 11 Oct 2025 to 10 Oct 2026), 8 of the 542 areas have no street theft at all in the cleaned data; they are shrunk toward their parent and flagged `no_record`. A further 6 areas have thefts in the data but none in the 12-month window.
 
 **Lookup schema v1 (locked).** `data/processed/lookup_schema_v1.json` is written by `lockout.cli.build_lookup` and must match `schemas/lookup_v1.schema.json`; `uv run pytest` and `uv run python -m lockout.cli.check_lookup` check it. `frontend/public/lookup_schema_v1.json` is a copy made by `lockout.cli.build_public`. After the lock, changes are additive only: a new optional field is a minor version bump (1.x.0); removing or renaming a field, or changing its meaning, is a new major version.
 
@@ -56,7 +56,7 @@ police CSV -> fetch -> audit -> clean -> model -> lookup_schema_v1.json -> front
 1. `lockout.cli.fetch` downloads `Fahrraddiebstahl.csv` from `polizei-berlin.eu` (excluded from Git). A download under 1 MB is discarded. If the download fails, the cached CSV is used for up to 21 days (the age is kept in `data/raw/.fetched_at`); after that the command fails.
 2. `lockout.cli.build_lookup` cleans the CSV, scores the model on two backtest folds, prints the results, and writes `data/processed/lookup_schema_v1.json` only if it matches `schemas/lookup_v1.schema.json` and holds no NaN or infinity. It exits without writing if the cleaned CSV, complete up to 14 days before its latest report, ends before the last backtest fold (29 Sep 2026).
 3. `lockout.cli.build_public` copies the lookup to `frontend/public/` and writes `areas.geojson`, the 542 polygons simplified to about 15 m.
-4. A weekly GitHub Action (`.github/workflows/refresh_data.yaml`) fetches, audits and schema-checks, then opens a PR; `main` is protected, so it never pushes. The lookup regeneration step is still commented out in that workflow.
+4. A weekly GitHub Action (`.github/workflows/refresh_data.yaml`) fetches, audits, rebuilds the lookup and its frontend copy, schema-checks, then opens a PR; it never pushes to `main`.
 
 **Frontend.** React + TypeScript (strict) + Vite + Tailwind + Leaflet in `frontend/`. It loads `lookup_schema_v1.json`, `areas.geojson` and, for place search, `gazetteer.json` and `gazetteer_streets.json` from `frontend/public/`, and draws the 542 areas on an OpenStreetMap basemap. Place search is optional: without the gazetteer, area-name search still works.
 
@@ -175,8 +175,8 @@ The GitHub Actions workflow `.github/workflows/refresh_data.yaml` runs every Mon
 
 1. Restores the last known good `fahrraddiebstahl.csv` from the GitHub Actions cache.
 2. Runs `uv run python -m lockout.cli.fetch` to pull fresh data from `polizei-berlin.eu` (or retain the cached copy if the portal is down).
-3. Runs `uv run python -m lockout.cli.audit`. The line that runs `lockout.cli.build_lookup` to regenerate `data/processed/lookup_schema_v1.json` is still commented out.
-4. Checks the lookup against the schema and opens a pull request when `data/processed/lookup_schema_v1.json` changed; `main` is branch-protected, so a direct push is not possible. A manual run with **Dry run** ticked opens the PR even without a data change, to test this path; close that PR without merging.
+3. Runs `lockout.cli.audit`, then `lockout.cli.build_lookup` and `lockout.cli.build_public` to regenerate the lookup and its frontend copy.
+4. Checks the lookup against the schema and opens a pull request when the lookup or the area polygons changed. A manual run with **Dry run** ticked opens the PR even without a data change, to test this path; close that PR without merging.
 
 ---
 
@@ -184,7 +184,7 @@ The GitHub Actions workflow `.github/workflows/refresh_data.yaml` runs every Mon
 
 The site is `https://mattscherzer.github.io/lock-out/`. Every Wednesday at `06:00 UTC` (`.github/workflows/release.yaml`) the workflow checks whether `frontend/` changed since the last `vMAJOR.MINOR.PATCH` tag. If so, it builds and tests, tags `main` with the next minor version (the first release is `v1.0.0`), publishes a GitHub Release with generated notes and starts `deploy.yaml`, which builds that tag and deploys it. No change means no release.
 
-The site reads its own copy of the lookup, `frontend/public/lookup_schema_v1.json`. A merged data refresh only changes `data/processed/`, so it ships only after `uv run python -m lockout.cli.build_public` has regenerated the copy and that change is merged.
+The site reads its own copy of the lookup, `frontend/public/lookup_schema_v1.json`. The refresh PR updates that copy, so new data ships with the next release once the PR is merged.
 
 - **Out of cycle:** run *Release* manually and pick `patch`, `minor` or `major`. It only runs from `main`, and it is still skipped when nothing changed since the last tag.
 - **Roll back, or deploy a tag whose deploy failed:** run *Deploy to GitHub Pages* with *Use workflow from* set to that `v*` tag. A failed deploy leaves the tag in place, so the next weekly run sees no change and does not retry it. The `github-pages` environment accepts nothing but `v*` tags, so `main` never deploys directly.

@@ -52,8 +52,8 @@ jobs:
       - name: 6. Run Audit / Precompute Pipeline
         run: |
           uv run python -m lockout.cli.audit
-          # When the build step is switched on, uncomment below to regenerate lookup_schema_v1.json:
-          # uv run python -m lockout.cli.build_lookup
+          uv run python -m lockout.cli.build_lookup
+          uv run python -m lockout.cli.build_public
 
       # Repeats the schema check from tests.yaml on purpose: PRs opened with the default token do not trigger other
       # workflows, so the checks run here and block the PR on failure
@@ -74,7 +74,8 @@ jobs:
           git fetch --depth=1 origin main
           git switch -c "$BRANCH"
           git reset -q FETCH_HEAD
-          git add data/processed/lookup_schema_v1.json
+          # the site reads frontend/public/, and release.yaml only releases when frontend/ changed
+          git add data/processed/lookup_schema_v1.json frontend/public/lookup_schema_v1.json frontend/public/areas.geojson
           if ! git diff --staged --quiet; then
             git commit -m "chore(data): automated weekly risk lookup refresh"
             title="Automated weekly risk lookup refresh"
