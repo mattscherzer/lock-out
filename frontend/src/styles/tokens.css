@@ -1,37 +1,33 @@
-/* LockOut Plum: generated from docs/design-system/tokens.json by scripts/gen-tokens.mts. Do not edit. */
+/* Design tokens. Add a colour, size or z-index here and map it in @theme below to get its Tailwind utility. */
 :root {
   color-scheme: light;
-  --primary: #65474C;
-  --on-primary: #FFFFFF;
-  --primary-container: #F0DFE1;
-  --on-primary-container: #2A1518;
-  --secondary: #5A5254;
-  --on-secondary: #FFFFFF;
-  --secondary-container: #ECE7E8;
-  --on-secondary-container: #1F1A1B;
-  --tertiary: #4A5090;
-  --on-tertiary: #FFFFFF;
-  --tertiary-container: #E1E2F5;
-  --on-tertiary-container: #181B3A;
-  --surface: #FAF8F8;
-  --surface-container-lowest: #FFFFFF;
-  --surface-container: #EFEBEB;
-  --on-surface: #1D1B1C;
-  --on-surface-variant: #4D4547;
-  --outline: #746A6C;
-  --outline-variant: #CFC6C8;
-  --error: #B3261E;
-  --risk-low: #0A84AC;
-  --risk-medium: #E69A00;
-  --risk-high: #B0102E;
-  --risk-no-data: #6F6266;
-  --cb-risk-low: #3A86C0;
-  --cb-risk-medium: #E3A82B;
-  --cb-risk-high: #E0561B;
-  --map-shadow: #4A3A40;
-  --map-highlight: #F1EAEC;
-  --scrim: rgba(29,27,28,0.4);
-  --space-0: 0;
+  --primary: #65474c;
+  --on-primary: #ffffff;
+  --primary-container: #f0dfe1;
+  --on-primary-container: #2a1518;
+  --secondary-container: #ece7e8;
+  --on-secondary-container: #1f1a1b;
+  --tertiary: #4a5090;
+  --tertiary-container: #e1e2f5;
+  --on-tertiary-container: #181b3a;
+  --surface: #faf8f8;
+  --surface-container-lowest: #ffffff;
+  --surface-container: #efebeb;
+  --on-surface: #1d1b1c;
+  --on-surface-variant: #4d4547;
+  --outline: #746a6c;
+  --outline-variant: #cfc6c8;
+  --error: #b3261e;
+  --risk-low: #0a84ac;
+  --risk-medium: #e69a00;
+  --risk-high: #b0102e;
+  --risk-no-data: #6f6266;
+  --cb-risk-low: #3a86c0;
+  --cb-risk-medium: #e3a82b;
+  --cb-risk-high: #e0561b;
+  --map-shadow: #4a3a40;
+  --map-highlight: #f1eaec;
+  --scrim: rgba(29, 27, 28, 0.4);
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -39,50 +35,36 @@
   --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
-  --space-10: 40px;
   --space-12: 48px;
   --space-16: 64px;
-  --radius-none: 0;
   --radius-xs: 4px;
   --radius-sm: 8px;
-  --radius-md: 12px;
   --radius-lg: 16px;
   --radius-xl: 28px;
   --radius-full: 9999px;
-  --elevation-0: none;
-  --elevation-1: 0 1px 2px rgba(42,21,24,0.12), 0 1px 3px rgba(42,21,24,0.08);
-  --elevation-2: 0 2px 4px rgba(42,21,24,0.12), 0 4px 8px rgba(42,21,24,0.08);
-  --elevation-3: 0 4px 8px rgba(42,21,24,0.12), 0 8px 16px rgba(42,21,24,0.10);
-  --elevation-4: 0 8px 16px rgba(42,21,24,0.14), 0 16px 32px rgba(42,21,24,0.10);
-  --elevation-5: 0 12px 24px rgba(42,21,24,0.16), 0 24px 48px rgba(42,21,24,0.12);
-  --elevation-sheet: 0 -4px 16px rgba(42,21,24,0.14);
-  --focus-ring: 0 0 0 2px #FAF8F8, 0 0 0 4px #4A5090;
-  --border-0: 0;
+  --elevation-2: 0 2px 4px rgba(42, 21, 24, 0.12), 0 4px 8px rgba(42, 21, 24, 0.08);
+  --elevation-3: 0 4px 8px rgba(42, 21, 24, 0.12), 0 8px 16px rgba(42, 21, 24, 0.1);
+  --elevation-sheet: 0 -4px 16px rgba(42, 21, 24, 0.14);
+  --focus-ring: 0 0 0 2px #faf8f8, 0 0 0 4px #4a5090;
   --border-1: 1px;
   --border-2: 2px;
-  --border-3: 3px;
   --tap-target: 44px;
   --control-sm: 32px;
   --control-md: 40px;
   --control-lg: 48px;
   --icon-sm: 16px;
   --icon-md: 20px;
-  --icon-lg: 24px;
   --sheet-handle-w: 32px;
   --sheet-handle-h: 4px;
   --legend-swatch: 16px;
-  --content-max: 1120px;
   --opacity-disabled: 0.38;
   --state-hover: 0.08;
   --state-focus: 0.12;
   --state-pressed: 0.12;
   --map-fill-light: 0.3;
-  --map-fill-dark: 0.2;
   --map-fill-boost: 0.32;
   --map-fill-max: 0.9;
   --map-stroke-light: 1;
-  --map-stroke-dark: 0.7;
-  --map-tint-strength: 100%;
   --hatch-pitch: 6px;
   --hatch-line: 1.3px;
   --hatch-angle: 45;
@@ -90,10 +72,7 @@
   --z-base: 0;
   --z-map-controls: 800;
   --z-search: 900;
-  --z-sheet: 1000;
   --z-modal: 1100;
-  --z-toast: 1200;
-  --duration-fast: 100ms;
   --duration-base: 200ms;
   --duration-slow: 300ms;
   --easing-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -102,84 +81,122 @@
   --font-attribution: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-[data-theme="dark"] {
-  color-scheme: dark;
-  --primary: #E8C3CB;
-  --on-primary: #3A1E25;
-  --primary-container: #5A3A42;
-  --on-primary-container: #FFD9DF;
-  --secondary: #CBBFC1;
-  --on-secondary: #2F2527;
-  --secondary-container: #3F3538;
-  --on-secondary-container: #E9DFE1;
-  --tertiary: #B7BCFF;
-  --on-tertiary: #202563;
-  --tertiary-container: #383E78;
-  --on-tertiary-container: #E0E1FF;
-  --surface: #141012;
-  --surface-container-lowest: #272124;
-  --surface-container: #1E191B;
-  --on-surface: #ECE4E6;
-  --on-surface-variant: #CDC3C5;
-  --outline: #988E90;
-  --outline-variant: #4A4244;
-  --error: #FFB4AB;
-  --risk-low: #3A93A6;
-  --risk-medium: #C9A444;
-  --risk-high: #D4506A;
-  --risk-no-data: #B6AAAE;
-  --cb-risk-low: #4A8FC4;
-  --cb-risk-medium: #D8BE6A;
-  --cb-risk-high: #E8683A;
-  --map-shadow: #141012;
-  --map-highlight: #A89AA0;
-  --scrim: rgba(0,0,0,0.6);
-  --elevation-1: 0 1px 2px rgba(0,0,0,0.40), 0 1px 3px rgba(0,0,0,0.30);
-  --elevation-2: 0 2px 4px rgba(0,0,0,0.45), 0 4px 8px rgba(0,0,0,0.30);
-  --elevation-3: 0 4px 8px rgba(0,0,0,0.50), 0 8px 16px rgba(0,0,0,0.35);
-  --elevation-4: 0 8px 16px rgba(0,0,0,0.55), 0 16px 32px rgba(0,0,0,0.40);
-  --elevation-5: 0 12px 24px rgba(0,0,0,0.60), 0 24px 48px rgba(0,0,0,0.45);
-  --elevation-sheet: 0 -4px 16px rgba(0,0,0,0.50);
-  --focus-ring: 0 0 0 2px #141012, 0 0 0 4px #B7BCFF;
-}
-
 /* Unlayered like the :root above, and after it, so it wins. */
 @media (prefers-reduced-motion: reduce) {
-  :root { --duration-fast: 0ms; --duration-base: 0ms; --duration-slow: 0ms; }
+  :root {
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
 }
 
-@utility display-sm { font-family: var(--font-display); font-size: 36px; line-height: 44px; font-weight: 600; letter-spacing: -0.5px; }
-@utility headline-md { font-family: var(--font-display); font-size: 28px; line-height: 36px; font-weight: 600; }
-@utility headline-sm { font-family: var(--font-display); font-size: 24px; line-height: 32px; font-weight: 600; }
-@utility title-lg { font-family: var(--font-sans); font-size: 20px; line-height: 28px; font-weight: 600; }
-@utility title-md { font-family: var(--font-sans); font-size: 16px; line-height: 24px; font-weight: 600; }
-@utility title-sm { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 600; }
-@utility body-lg { font-family: var(--font-sans); font-size: 16px; line-height: 24px; font-weight: 400; }
-@utility body-md { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 400; }
-@utility body-sm { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 400; }
-@utility label-lg { font-family: var(--font-sans); font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.1px; }
-@utility label-md { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.5px; }
-@utility label-sm { font-family: var(--font-sans); font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.5px; }
-@utility data-md { font-family: var(--font-sans); font-size: 13px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
-@utility attribution-sm { font-family: var(--font-attribution); font-size: 11px; line-height: 16px; font-weight: 400; }
+@utility display-sm {
+  font-family: var(--font-display);
+  font-size: 36px;
+  line-height: 44px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+}
+
+@utility headline-sm {
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+}
+
+@utility title-lg {
+  font-family: var(--font-sans);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+@utility title-md {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+@utility title-sm {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+@utility body-lg {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+}
+
+@utility body-md {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+}
+
+@utility body-sm {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+}
+
+@utility label-lg {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+}
+
+@utility label-md {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+@utility label-sm {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+@utility data-md {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
 
 @layer components {
-  .leaflet-control-attribution { font-family: var(--font-attribution); font-size: 11px; line-height: 16px; font-weight: 400; }
+  .leaflet-control-attribution {
+    font-family: var(--font-attribution);
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 400;
+  }
 }
 
-/* Tailwind utilities (bg-primary, rounded-md, shadow-elevation-2, font-display) read the vars above, so themes switch without regenerating. */
+/* The utilities read the vars above, so the colour-blind palette switches without regenerating. */
 @theme inline {
   --color-*: initial;
   --color-primary: var(--primary);
   --color-on-primary: var(--on-primary);
   --color-primary-container: var(--primary-container);
   --color-on-primary-container: var(--on-primary-container);
-  --color-secondary: var(--secondary);
-  --color-on-secondary: var(--on-secondary);
   --color-secondary-container: var(--secondary-container);
   --color-on-secondary-container: var(--on-secondary-container);
   --color-tertiary: var(--tertiary);
-  --color-on-tertiary: var(--on-tertiary);
   --color-tertiary-container: var(--tertiary-container);
   --color-on-tertiary-container: var(--on-tertiary-container);
   --color-surface: var(--surface);
@@ -194,48 +211,28 @@
   --color-risk-medium: var(--risk-medium);
   --color-risk-high: var(--risk-high);
   --color-risk-no-data: var(--risk-no-data);
-  --color-cb-risk-low: var(--cb-risk-low);
-  --color-cb-risk-medium: var(--cb-risk-medium);
-  --color-cb-risk-high: var(--cb-risk-high);
-  --color-map-shadow: var(--map-shadow);
-  --color-map-highlight: var(--map-highlight);
   --color-scrim: var(--scrim);
-  --radius-none: 0;
   --radius-xs: 4px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-xl: 28px;
   --radius-full: 9999px;
-  --shadow-elevation-0: var(--elevation-0);
-  --shadow-elevation-1: var(--elevation-1);
   --shadow-elevation-2: var(--elevation-2);
   --shadow-elevation-3: var(--elevation-3);
-  --shadow-elevation-4: var(--elevation-4);
-  --shadow-elevation-5: var(--elevation-5);
   --shadow-elevation-sheet: var(--elevation-sheet);
   --spacing-tap-target: var(--tap-target);
   --spacing-control-sm: var(--control-sm);
   --spacing-control-md: var(--control-md);
-  --spacing-control-lg: var(--control-lg);
-  --spacing-icon-sm: var(--icon-sm);
   --spacing-icon-md: var(--icon-md);
-  --spacing-icon-lg: var(--icon-lg);
   --spacing-sheet-handle-w: var(--sheet-handle-w);
   --spacing-sheet-handle-h: var(--sheet-handle-h);
   --spacing-legend-swatch: var(--legend-swatch);
-  --container-content-max: var(--content-max);
-  --z-index-base: var(--z-base);
   --z-index-map-controls: var(--z-map-controls);
   --z-index-search: var(--z-search);
-  --z-index-sheet: var(--z-sheet);
   --z-index-modal: var(--z-modal);
-  --z-index-toast: var(--z-toast);
-  --transition-duration-fast: var(--duration-fast);
   --transition-duration-base: var(--duration-base);
   --transition-duration-slow: var(--duration-slow);
   --ease-standard: var(--easing-standard);
   --font-display: "Piazzolla", Georgia, "Times New Roman", serif;
-  --font-sans: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-attribution: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 }

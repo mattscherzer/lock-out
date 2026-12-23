@@ -8,10 +8,9 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "build": "npm run typecheck && npm run lint:css && npm run format:check && node --experimental-strip-types scripts/gen-tokens.mts --check && vite build",
+    "build": "npm run typecheck && npm run lint:css && npm run format:check && vite build",
     "preview": "vite preview",
-    "tokens": "node --experimental-strip-types scripts/gen-tokens.mts",
-    "test": "node --experimental-strip-types --test scripts/gen-tokens.test.mts && vitest run",
+    "test": "vitest run",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
     "lint:css": "stylelint \"src/**/*.css\"",
     "lint:css:fix": "stylelint \"src/**/*.css\" --fix",
