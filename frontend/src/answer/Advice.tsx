@@ -11,7 +11,7 @@ import { useId } from "react";
 import type { Advice as AdviceResult, KeyStep } from "../advice/advice.ts";
 import { Button, Choice } from "../controls/Controls.tsx";
 import { STRINGS } from "../strings.ts";
-import { Note } from "./Note.tsx";
+import { Note } from "./parts.tsx";
 
 const A = STRINGS.advice;
 
@@ -85,7 +85,6 @@ export function Advice({
       </h3>
       {note && <Note>{note}</Note>}
       <Choice
-        variant="tag"
         label={A.bikeCaption}
         options={Object.entries(A.bikeValue).map(([value, label]) => ({ value, label }))}
         value={bikeValue}

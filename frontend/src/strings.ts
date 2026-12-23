@@ -1,6 +1,5 @@
-// The string table (M7): every user-visible string and aria-label, grouped by feature. English only for the MVP
-// (D-11); a translation is a second object with the same shape. The advice copy follows
-// docs/lock-tier-documentation.md section 3 and names the organisation behind each claim that is specific to it.
+// Every user-visible string and aria-label, grouped by feature; a translation is a second object with the same shape.
+// The advice copy names the organisation behind each claim that is specific to it.
 
 // one ADFC claim, shared by the second-lock step and the one-lock hint so the two cannot drift apart
 const SECOND_LOCK =
@@ -56,9 +55,7 @@ export const STRINGS = {
     collapse: "Collapse area details",
     closePanel: "Close",
     ratingTitle: "What this rating means",
-    note: {
-      error: ["Could not load this area", "Something went wrong. Pick the area again to retry."],
-    },
+    error: ["Could not load this area", "Something went wrong. Pick the area again to retry."],
   },
   verdict: {
     word: {

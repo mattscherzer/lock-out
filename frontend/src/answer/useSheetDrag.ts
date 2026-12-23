@@ -43,78 +43,61 @@ export function useSheetDrag({ card, stop, onStop, onClose }: Args) {
     const raw = d.from + y - d.y;
     card.current.style.transform = `translateY(${raw < 0 ? raw / 3 : raw}px)`;
   };
+  const cancel = () => {
+    drag.current = null;
+    card.current?.style.removeProperty("transition"); // the CSS transition settles it from here
+    card.current?.style.removeProperty("transform");
+  };
   const end = (y: number) => {
     const d = drag.current;
     drag.current = null;
     if (!d?.moved || !card.current) return;
     const idle = d.last ? performance.now() - d.last[1] > 50 : true; // a held finger has no velocity
     const at = Math.max(0, d.from + y - d.y) + (idle ? 0 : d.v) * FLICK_MS;
-    card.current.style.removeProperty("transition"); // the CSS transition settles it from here
-    card.current.style.removeProperty("transform");
+    cancel();
     const i = settle(d.stops, at);
     if (i === CLOSED) onClose();
     else onStop(STOPS[i]);
   };
-  const cancel = () => {
-    drag.current = null;
-    card.current?.style.removeProperty("transition");
-    card.current?.style.removeProperty("transform");
-  };
-
-  const pullStart = useEffectEvent((e: TouchEvent, el: HTMLElement) =>
-    stop === "full" &&
-    phone() &&
-    el.scrollTop <= 0 &&
-    e.touches.length === 1 &&
-    !(e.target as Element).closest(".answer-pin")
-      ? e.touches[0].clientY
-      : null,
-  );
-  const touchBegin = useEffectEvent(begin);
-  const touchTrack = useEffectEvent(track);
-  const touchEnd = useEffectEvent(end);
-  const touchCancel = useEffectEvent(cancel);
+  // the listeners are added once, so they ask for the current handlers
+  const latest = useEffectEvent(() => ({ begin, track, end, cancel, full: stop === "full" }));
   useEffect(() => {
     const el = card.current;
     if (!el) return;
     let pull: { y0: number; on: boolean } | null = null;
+    const listening = new AbortController();
+    const { signal } = listening;
     const start = (e: TouchEvent) => {
-      const y0 = pullStart(e, el);
-      pull = y0 === null ? null : { y0, on: false };
+      const pulls =
+        latest().full &&
+        phone() &&
+        el.scrollTop <= 0 &&
+        e.touches.length === 1 &&
+        !(e.target as Element).closest(".answer-pin");
+      pull = pulls ? { y0: e.touches[0].clientY, on: false } : null;
     };
     const move = (e: TouchEvent) => {
       if (!pull) return;
       const y = e.touches[0].clientY;
       if (!pull.on) {
-        if (y < pull.y0 || el.scrollTop > 0)
-          pull = null; // scrolling up: the browser scrolls the content
-        else if (y - pull.y0 >= PULL_PX) {
-          pull.on = true;
-          touchBegin(pull.y0);
-        }
-        if (!pull?.on) return;
+        if (y < pull.y0 || el.scrollTop > 0) pull = null; // scrolling up: the browser scrolls the content
+        if (!pull || y - pull.y0 < PULL_PX) return;
+        pull.on = true;
+        latest().begin(pull.y0);
       }
       e.preventDefault();
-      touchTrack(y);
+      latest().track(y);
     };
     const finish = (e: TouchEvent) => {
-      if (pull?.on) touchEnd(e.changedTouches[0].clientY);
+      if (pull?.on && e.type === "touchend") latest().end(e.changedTouches[0].clientY);
+      else if (pull?.on) latest().cancel();
       pull = null;
     };
-    const abort = () => {
-      if (pull?.on) touchCancel();
-      pull = null;
-    };
-    el.addEventListener("touchstart", start, { passive: true });
-    el.addEventListener("touchmove", move, { passive: false });
-    el.addEventListener("touchend", finish);
-    el.addEventListener("touchcancel", abort);
-    return () => {
-      el.removeEventListener("touchstart", start);
-      el.removeEventListener("touchmove", move);
-      el.removeEventListener("touchend", finish);
-      el.removeEventListener("touchcancel", abort);
-    };
+    el.addEventListener("touchstart", start, { passive: true, signal });
+    el.addEventListener("touchmove", move, { passive: false, signal });
+    el.addEventListener("touchend", finish, { signal });
+    el.addEventListener("touchcancel", finish, { signal });
+    return () => listening.abort();
   }, [card]);
 
   return {

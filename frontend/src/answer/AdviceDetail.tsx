@@ -2,7 +2,7 @@ import { ChevronDown, ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Advice } from "../advice/advice.ts";
 import { STRINGS } from "../strings.ts";
-import { Note } from "./Note.tsx";
+import { Note } from "./parts.tsx";
 
 const A = STRINGS.advice;
 

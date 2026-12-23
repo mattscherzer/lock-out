@@ -100,13 +100,6 @@
   box-shadow: none;
   outline: 0;
 } /* programmatic focus only: no ring on a non-interactive heading */
-.answer-icon-button:hover {
-  background: color-mix(in srgb, var(--on-surface) calc(var(--state-hover) * 100%), transparent);
-}
-
-.explain-trigger:hover {
-  background: color-mix(in srgb, var(--on-surface) calc(var(--state-hover) * 100%), transparent);
-}
 
 @media (width >= 900px) {
   .answer-card,
@@ -118,10 +111,7 @@
     --pair-shift: calc(var(--answer-panel-w) + var(--explain-shift));
   }
 
-  .answer-card[data-open][data-collapsed][data-explain] {
-    transform: translateX(calc(-1 * var(--pair-shift)));
-  }
-
+  .answer-card[data-open][data-collapsed][data-explain],
   .answer-card:not([data-open])[data-explain] {
     transform: translateX(calc(-1 * var(--pair-shift)));
   }

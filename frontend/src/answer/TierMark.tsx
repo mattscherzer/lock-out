@@ -1,76 +1,50 @@
 import { colour, type Kind } from "../domain/kind.ts";
 
-// shortcut: glyph colours stay the same in both themes and no token carries them (white, on-surface light); add on-risk tokens if a theme needs to change them.
+// glyph colours no token carries: white, and the dark text colour on amber
 const ON_DEEP = "#fff";
 const ON_AMBER = "#1D1B1C";
 
+const QUESTION = "M22 22a6 6 0 1 1 8 5.6c-1.5.7-2 1.6-2 3.4M28 38h.01";
+
+// outline: a path, or the radius of a circle
+type Mark = { outline: string | number; edge: number; sign: string; ink: string; width: number };
+const MARKS: Record<Exclude<Kind, "limited" | "no-data">, Mark> = {
+  high: { outline: "M28 5 53 49H3Z", edge: 4, sign: "M28 20v14M28 41h.01", ink: ON_DEEP, width: 5 },
+  medium: {
+    outline: "M28 4 52 28 28 52 4 28Z",
+    edge: 3,
+    sign: "M19 24h18M19 32h18",
+    ink: ON_AMBER,
+    width: 4,
+  },
+  low: { outline: 24, edge: 0, sign: "m18 24 10 10 10-10", ink: ON_DEEP, width: 5 },
+};
+
 export function TierMark({ kind, className = "size-14" }: { kind: Kind; className?: string }) {
   const c = colour(kind);
+  const thin = kind === "limited" || kind === "no-data";
+  const { outline, edge, sign, ink, width }: Mark = thin
+    ? { outline: 23, edge: 3, sign: QUESTION, ink: c, width: 4 }
+    : MARKS[kind];
+  const body = {
+    fill: thin ? "var(--surface-container-lowest)" : c,
+    stroke: c,
+    strokeWidth: edge,
+    strokeDasharray: thin ? "5 4" : undefined,
+  };
   return (
-    <svg viewBox="0 0 56 56" className={`flex-none ${className}`} aria-hidden="true">
-      {kind === "high" && (
-        <>
-          <path d="M28 5 53 49H3Z" fill={c} stroke={c} strokeWidth="4" strokeLinejoin="round" />
-          <path
-            d="M28 20v14M28 41h.01"
-            stroke={ON_DEEP}
-            strokeWidth="5"
-            strokeLinecap="round"
-            fill="none"
-          />
-        </>
+    <svg
+      viewBox="0 0 56 56"
+      className={`flex-none ${className}`}
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {typeof outline === "string" ? (
+        <path d={outline} {...body} />
+      ) : (
+        <circle cx="28" cy="28" r={outline} {...body} />
       )}
-      {kind === "medium" && (
-        <>
-          <path
-            d="M28 4 52 28 28 52 4 28Z"
-            fill={c}
-            stroke={c}
-            strokeWidth="3"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M19 24h18M19 32h18"
-            stroke={ON_AMBER}
-            strokeWidth="4"
-            strokeLinecap="round"
-            fill="none"
-          />
-        </>
-      )}
-      {kind === "low" && (
-        <>
-          <circle cx="28" cy="28" r="24" fill={c} />
-          <path
-            d="m18 24 10 10 10-10"
-            stroke={ON_DEEP}
-            strokeWidth="5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-          />
-        </>
-      )}
-      {(kind === "limited" || kind === "no-data") && (
-        <>
-          <circle
-            cx="28"
-            cy="28"
-            r="23"
-            fill="var(--surface-container-lowest)"
-            stroke={c}
-            strokeWidth="3"
-            strokeDasharray="5 4"
-          />
-          <path
-            d="M22 22a6 6 0 1 1 8 5.6c-1.5.7-2 1.6-2 3.4M28 38h.01"
-            stroke={c}
-            strokeWidth="4"
-            strokeLinecap="round"
-            fill="none"
-          />
-        </>
-      )}
+      <path d={sign} stroke={ink} strokeWidth={width} strokeLinecap="round" fill="none" />
     </svg>
   );
 }

@@ -1,5 +1,4 @@
-/* Base styles: surface colours, focus ring, attribution. Type-style classes are generated into tokens.css.
-   tokens.css is unlayered (Tailwind needs @theme at top level), so layered CSS can never override a token: override from unlayered CSS or [data-theme] only. */
+/* tokens.css is unlayered (Tailwind needs @theme at top level), so only unlayered CSS after it can override a token. */
 
 @layer base {
   html {
@@ -35,9 +34,13 @@ path.leaflet-interactive:focus {
     sans-serif;
 }
 
-/* unlayered and after tokens.css, so it beats [data-theme="dark"] at equal specificity */
 [data-palette="cb"] {
   --risk-low: var(--cb-risk-low);
   --risk-medium: var(--cb-risk-medium);
   --risk-high: var(--cb-risk-high);
+}
+
+/* unlayered, so it beats the backgrounds set in component CSS */
+.hover-tint:hover {
+  background: color-mix(in srgb, var(--on-surface) calc(var(--state-hover) * 100%), transparent);
 }

@@ -3,13 +3,20 @@ import { useId, useState } from "react";
 import type { AreaRecord, Lookup, RatedMetadata } from "../domain/lookup.ts";
 import { STRINGS } from "../strings.ts";
 import { BarGroup } from "./BarGroup.tsx";
+import { Eyebrow, Muted } from "./parts.tsx";
 import { longDate } from "./text.ts";
-import { Tile } from "./Tile.tsx";
 
 const S = STRINGS.details;
-const DAY_COUNT: Record<string, number> = { Mon_Thu: 4, Friday: 1, Weekend: 2 };
+const DAY_COUNT = { Mon_Thu: 4, Friday: 1, Weekend: 2 };
 
-// Level 2: quiet detail under the verdict, visible without a tap.
+const Tile = ({ big, text }: { big: string | number; text: string }) => (
+  <div className="flex flex-col gap-0.5 rounded-md bg-surface-container px-3 py-2.5">
+    <strong className="headline-sm tabular-nums">{big}</strong>
+    <span className="body-sm text-on-surface-variant">{text}</span>
+  </div>
+);
+
+// Quiet detail under the verdict, visible without a tap.
 export function Details({
   area,
   selectors,
@@ -21,15 +28,14 @@ export function Details({
   metadata: RatedMetadata;
   onAbout: () => void;
 }) {
-  const pattern = selectors.time_band.pattern;
-  const { limited_below, plenty_from } = metadata.confidence_thresholds;
+  const { reports_up_to: upTo, confidence_thresholds: thresholds } = metadata;
   const [why, setWhy] = useState(false);
   const whyId = useId();
   return (
     <div className="flex flex-col gap-4.5 border-t border-outline-variant pt-3.5">
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="m-0 label-md text-on-surface-variant uppercase">{S.lastSeen}</h3>
+          <Eyebrow>{S.lastSeen}</Eyebrow>
           <button
             type="button"
             aria-expanded={why}
@@ -37,7 +43,7 @@ export function Details({
             onClick={() => setWhy(!why)}
             className="relative inline-flex min-h-5.5 cursor-pointer items-center gap-1 rounded-full border-0 bg-surface-container px-2 label-sm text-on-surface-variant after:absolute after:-inset-x-2 after:-inset-y-3 after:content-['']"
           >
-            {S.pattern[pattern]}
+            {S.pattern[selectors.time_band.pattern]}
             <Info aria-hidden="true" size={12} />
           </button>
         </div>
@@ -55,20 +61,15 @@ export function Details({
           selector={selectors.day_group}
           perDay={DAY_COUNT}
         />
-        <p className="m-0 body-sm text-on-surface-variant">{S.perDay}</p>
+        <Muted>{S.perDay}</Muted>
       </div>
       <div className="flex flex-col gap-2 border-t border-outline-variant pt-3.5">
-        <h3 className="m-0 label-md text-on-surface-variant uppercase">{S.areaData}</h3>
+        <Eyebrow>{S.areaData}</Eyebrow>
         <div className="grid grid-cols-2 gap-2">
-          <Tile big={String(area.reports_12m)} text={S.reportsIn12(area.reports_12m)} />
-          <Tile
-            big={longDate(metadata.reports_up_to).replace(/ \d{4}$/, "")}
-            text={S.dataUpTo(metadata.reports_up_to.slice(0, 4))}
-          />
+          <Tile big={area.reports_12m} text={S.reportsIn12(area.reports_12m)} />
+          <Tile big={longDate(upTo).replace(/ \d{4}$/, "")} text={S.dataUpTo(upTo.slice(0, 4))} />
         </div>
-        <p className="m-0 body-sm text-on-surface-variant">
-          {S.thresholds(plenty_from, limited_below)}
-        </p>
+        <Muted>{S.thresholds(thresholds.plenty_from, thresholds.limited_below)}</Muted>
       </div>
       <a
         href="#about"

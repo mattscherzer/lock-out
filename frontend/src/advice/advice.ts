@@ -1,5 +1,4 @@
-// Lock advice catalog and router (issue #58, scope M6 and M7). The copy lives in the string table; this file only
-// says which pieces each lock level uses. The router reads the bike value band and the area's thin-data flags, never
+// The copy lives in the string table; this file only says which pieces each lock level uses. The router reads the bike value band and the area's thin-data flags, never
 // the area's tier: the advice is the same strong standard everywhere, so a Low area never reads as "lock less".
 import type { AreaRecord } from "../domain/lookup.ts";
 import { STRINGS } from "../strings.ts";
@@ -27,7 +26,7 @@ const SOURCE_URLS: Record<Source, string> = {
 };
 
 const BASE_STEPS: Step[] = ["anchor", "solidLock", "tested", "position", "neverAlone"];
-// every level also gets the general tips: battery advice is text for everyone, not an e-bike filter (D-07)
+// for every level: battery advice is text for everyone, not an e-bike filter
 const TIPS: Tip[] = ["budget", "battery", "parts"];
 const TERMS: Term[] = [
   "uLock",
@@ -39,7 +38,6 @@ const TERMS: Term[] = [
   "discDetainer",
   "securityNuts",
 ];
-const SOURCES = Object.keys(SOURCE_URLS) as Source[];
 
 // Two lock levels. twoLocks keeps every step of oneLock and adds to it, so a higher bike value never gets less.
 export const CATALOG: Record<Level, { steps: Step[] }> = {
@@ -52,23 +50,10 @@ const KEYS: Record<Level, KeyStep[]> = {
   twoLocks: ["anchor", "solidLock", "neverAlone", "secondLock"],
 };
 
-export type Advice = {
-  level: Level;
-  headline: string;
-  banner: string;
-  hint: string | null;
-  why: string;
-  keys: { id: KeyStep; text: string }[];
-  note: string | null;
-  steps: string[];
-  tips: string[];
-  terms: { term: string; meaning: string }[];
-  sourcesLabel: string;
-  sources: { label: string; url: string }[];
-};
+export type Advice = ReturnType<typeof adviceFor>;
 
 // bikeValue is typed loosely on purpose: a value from the JSON that is not a known level gets two locks, never one
-export function adviceFor(bikeValue: string, data: DataFlags): Advice {
+export function adviceFor(bikeValue: string, data: DataFlags) {
   const level: Level = bikeValue === DEFAULT_BIKE_VALUE ? "oneLock" : "twoLocks";
   return {
     level,
@@ -82,6 +67,9 @@ export function adviceFor(bikeValue: string, data: DataFlags): Advice {
     tips: TIPS.map((t) => A.tip[t]),
     terms: TERMS.map((t) => ({ term: A.term[t][0], meaning: A.term[t][1] })),
     sourcesLabel: A.sourcesLabel,
-    sources: SOURCES.map((s) => ({ label: A.source[s], url: SOURCE_URLS[s] })),
+    sources: (Object.keys(SOURCE_URLS) as Source[]).map((s) => ({
+      label: A.source[s],
+      url: SOURCE_URLS[s],
+    })),
   };
 }

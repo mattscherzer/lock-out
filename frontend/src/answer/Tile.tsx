@@ -1,8 +1,0 @@
-export function Tile({ big, text }: { big: string; text: string }) {
-  return (
-    <div className="flex flex-col gap-0.5 rounded-md bg-surface-container px-3 py-2.5">
-      <strong className="headline-sm tabular-nums">{big}</strong>
-      <span className="body-sm text-on-surface-variant">{text}</span>
-    </div>
-  );
-}

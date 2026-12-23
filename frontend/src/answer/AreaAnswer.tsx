@@ -28,15 +28,21 @@ export function AreaAnswer({
   onAbout: () => void;
 }) {
   const [bikeValue, setBikeValue] = useState(DEFAULT_BIKE_VALUE);
-  // optional in schema 1.0.0: an older file gets the error state, not a crash
+  const { confidence_thresholds, ...metadata } = lookup.metadata;
   const confidence = record?.confidence;
-  const thresholds = lookup.metadata.confidence_thresholds;
-  const metadata = thresholds && { ...lookup.metadata, confidence_thresholds: thresholds };
-  const broken = record && !(confidence && metadata);
+  // both optional in schema 1.0.0: an older file gets the error state, not a crash
+  const rated = record &&
+    confidence &&
+    confidence_thresholds && {
+      kind: kindOf(record),
+      confidence,
+      metadata: { ...metadata, confidence_thresholds },
+    };
+  const broken = record && !rated;
   // the standard advice needs no rating
   const advice = adviceFor(bikeValue, {
-    limited_data: !broken && !!record?.limited_data,
-    no_record: !broken && !!record?.no_record,
+    limited_data: !!rated && record.limited_data,
+    no_record: !!rated && record.no_record,
   });
   const note = broken ? STRINGS.advice.note.failed : advice.note;
   return (
@@ -47,29 +53,26 @@ export function AreaAnswer({
       areaId={areaId}
       state={broken ? "error" : record?.no_record ? "no-data" : "ready"}
       verdict={(explain) =>
-        record &&
-        confidence && (
+        rated && (
           <Verdict
-            kind={kindOf(record)}
-            confidence={confidence}
+            kind={rated.kind}
+            confidence={rated.confidence}
             reports={record.reports_12m}
             topShare={topShare(lookup.risk_bands)}
             onExplain={explain}
           />
         )
       }
-      strip={record && !broken && <VerdictStrip kind={kindOf(record)} />}
-      advice={(more) =>
-        record && (
-          <Advice
-            advice={advice}
-            note={note}
-            bikeValue={bikeValue}
-            onBikeValue={setBikeValue}
-            onMore={more}
-          />
-        )
-      }
+      strip={rated && <VerdictStrip kind={rated.kind} />}
+      advice={(more) => (
+        <Advice
+          advice={advice}
+          note={note}
+          bikeValue={bikeValue}
+          onBikeValue={setBikeValue}
+          onMore={more}
+        />
+      )}
       advicePanel={
         record
           ? {
@@ -79,26 +82,22 @@ export function AreaAnswer({
           : undefined
       }
       details={
-        record &&
-        metadata &&
-        confidence && (
+        rated && (
           <Details
             area={record}
             selectors={lookup.selectors}
-            metadata={metadata}
+            metadata={rated.metadata}
             onAbout={onAbout}
           />
         )
       }
       explain={
-        record &&
-        metadata &&
-        confidence && (
+        rated && (
           <Explain
             area={record}
-            kind={kindOf(record)}
+            kind={rated.kind}
             bands={lookup.risk_bands}
-            metadata={metadata}
+            metadata={rated.metadata}
           />
         )
       }

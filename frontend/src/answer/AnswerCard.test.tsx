@@ -12,6 +12,13 @@ afterEach(() => {
 // jsdom has no matchMedia, which the card reads as a phone; say so explicitly
 const asPhone = () => vi.stubGlobal("matchMedia", () => ({ matches: false }));
 
+// higher = 512, so the stops are 648 / 288 / 16 / 800
+const asTallPhone = () => {
+  asPhone();
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(800);
+  vi.stubGlobal("innerHeight", 800);
+};
+
 const area = { name: "Tempelhof-Schöneberg", bzr_name: "Tempelhof" };
 const verdict = (explain: () => void) => (
   <button type="button" onClick={explain}>
@@ -116,9 +123,7 @@ it("opens at higher; the handle steps lowered, higher, full, lowered", () => {
 });
 
 it("drags like a sheet: follows the finger, settles on the nearest stop, closes below lowered", () => {
-  asPhone();
-  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(800);
-  vi.stubGlobal("innerHeight", 800); // higher = 512, so stops are 648 / 288 / 16 / 800
+  asTallPhone();
   const onClose = vi.fn();
   render(card({ onClose }));
   const drag = (from: number, to: number) => {
@@ -158,9 +163,7 @@ it("two areas with the same name still uncollapse the panel, told apart by id", 
 });
 
 it("a held finger carries no velocity: releasing after a pause settles where it is", () => {
-  asPhone();
-  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(800);
-  vi.stubGlobal("innerHeight", 800);
+  asTallPhone();
   vi.spyOn(performance, "now").mockReturnValueOnce(0).mockReturnValueOnce(20).mockReturnValue(1000); // fast move, then a long hold
   render(card());
   const el = dragSurface();
@@ -228,9 +231,7 @@ it("scrolling does not move the side panel", () => {
 });
 
 it("pulling down on the content at full screen brings the sheet back down; scrolling up does not", () => {
-  asPhone();
-  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(800);
-  vi.stubGlobal("innerHeight", 800);
+  asTallPhone();
   render(card());
   fireEvent.wheel(dialog(), { deltaY: 40 });
   expect(stop()).toBe("full");

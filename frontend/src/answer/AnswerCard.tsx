@@ -1,7 +1,6 @@
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   type CSSProperties,
-  type KeyboardEvent,
   type ReactNode,
   useEffect,
   useEffectEvent,
@@ -12,10 +11,11 @@ import {
   type Ref,
 } from "react";
 import type { Area } from "../domain/lookup.ts";
+import { CloseButton } from "../controls/Controls.tsx";
 import { STRINGS } from "../strings.ts";
+import { onEscape } from "./parts.tsx";
 import { ExplainSheet } from "./ExplainSheet.tsx";
 import { phone } from "../viewport.ts";
-import { ICON_BUTTON } from "./iconButton.ts";
 import { FULL_GAP_PX, higherPx, loweredPx, STOPS, type Stop } from "./sheetStops.ts";
 import { useSheetDrag } from "./useSheetDrag.ts";
 import { PIN_NAME, PIN_VERDICT, usePinned } from "./usePinned.ts";
@@ -96,18 +96,19 @@ export function AnswerCard({
     setPanel(which);
     setExplainOpen(true);
   };
-  const shownPanel: { key: PanelKey; heading: ReactNode; body: ReactNode } =
-    panel === "advice" && advicePanel
-      ? { key: "advice", ...advicePanel }
-      : {
-          key: "explain",
-          heading: <h2 className="m-0 title-lg">{S.ratingTitle}</h2>,
-          body: explain,
-        };
+  const shownPanel = (panel === "advice" && advicePanel) || {
+    heading: <h2 className="m-0 title-lg">{S.ratingTitle}</h2>,
+    body: explain,
+  };
   const adviceNode = advicePanel && advice?.(() => openPanel("advice"));
   const closeExplain = () => {
     setExplainOpen(false);
     trigger.current?.focus();
+  };
+  const cardState = {
+    "data-open": open || undefined,
+    "data-collapsed": collapsed || undefined,
+    "data-explain": explainOpen || undefined,
   };
   const last = useRef(area); // keeps the content while the card slides out
   if (area) last.current = area;
@@ -127,11 +128,6 @@ export function AnswerCard({
   }, [open, areaId]);
 
   const dragProps = useSheetDrag({ card, stop, onStop: setStop, onClose });
-  const keys = (e: KeyboardEvent) => {
-    if (e.key !== "Escape") return;
-    e.stopPropagation();
-    onClose();
-  };
   const step = () => setStop(STOPS[(STOPS.indexOf(stop) + 1) % STOPS.length]);
 
   return (
@@ -141,10 +137,8 @@ export function AnswerCard({
         role="dialog"
         aria-label={shown?.name ?? S.areaFallback}
         className="answer-card"
-        data-open={open || undefined}
+        {...cardState}
         data-stop={stop}
-        data-collapsed={collapsed || undefined}
-        data-explain={explainOpen || undefined}
         style={
           {
             "--answer-lowered": `${loweredPx()}px`,
@@ -153,7 +147,7 @@ export function AnswerCard({
           } as CSSProperties
         }
         onScroll={syncPinned}
-        onKeyDown={keys}
+        onKeyDown={onEscape(onClose)}
         {...dragProps}
         onWheel={(e) => {
           if (phone() && stop !== "full" && e.deltaY > 0) setStop("full");
@@ -166,9 +160,7 @@ export function AnswerCard({
           <span className="min-w-0 flex-1 truncate title-md" aria-hidden="true">
             {shown?.name}
           </span>
-          <button type="button" className={ICON_BUTTON} aria-label={S.close} onClick={onClose}>
-            <X aria-hidden="true" />
-          </button>
+          <CloseButton label={S.close} onClick={onClose} />
         </div>
         <div
           ref={stripBox}
@@ -196,17 +188,14 @@ export function AnswerCard({
                 </h2>
                 <p className="mt-0 mb-2 data-md text-on-surface-variant">{shown?.bzr_name}</p>
               </div>
-              <button
-                type="button"
-                className={`answer-close ${ICON_BUTTON} -mt-1.5 -mr-2`}
-                aria-label={S.close}
+              <CloseButton
+                className="answer-close -mt-1.5 -mr-2"
+                label={S.close}
                 onClick={onClose}
-              >
-                <X aria-hidden="true" />
-              </button>
+              />
             </div>
             <div className="answer-peek">{strip}</div>
-            {(state === "ready" || state === "no-data") && (
+            {state !== "error" && (
               <div ref={verdictBox} className="answer-verdict">
                 {verdict(() => openPanel("explain"))}
               </div>
@@ -214,31 +203,21 @@ export function AnswerCard({
           </header>
         </div>
         <div className="answer-body flex flex-col gap-6 p-4">
-          {state === "ready" || state === "no-data" ? (
-            <>
-              {adviceNode}
-              {details}
-            </>
-          ) : (
-            <>
-              {/* error colour is a border only, never text */}
-              <div
-                className="rounded-lg bg-tertiary-container p-4 text-on-tertiary-container data-[state=error]:border-2 data-[state=error]:border-error data-[state=error]:bg-transparent data-[state=error]:text-on-surface"
-                data-state="error"
-                role="alert"
-              >
-                <p className="m-0 title-md">{S.note.error[0]}</p>
-                <p className="m-0 mt-1 body-lg">{S.note.error[1]}</p>
-              </div>
-              {adviceNode}
-            </>
+          {state === "error" && (
+            // error colour is a border only, never text
+            <div className="rounded-lg border-2 border-error p-4 text-on-surface" role="alert">
+              <p className="m-0 title-md">{S.error[0]}</p>
+              <p className="m-0 mt-1 body-lg">{S.error[1]}</p>
+            </div>
           )}
+          {adviceNode}
+          {state !== "error" && details}
         </div>
       </section>
       <ExplainSheet
         open={open && explainOpen}
         collapsed={collapsed || !open}
-        panel={shownPanel.key}
+        panel={panel}
         heading={shownPanel.heading}
         onClose={closeExplain}
       >
@@ -247,9 +226,7 @@ export function AnswerCard({
       <button
         type="button"
         className="answer-tab"
-        data-open={open || undefined}
-        data-explain={explainOpen || undefined}
-        data-collapsed={collapsed || undefined}
+        {...cardState}
         aria-label={collapsed ? S.show : S.collapse}
         aria-expanded={!collapsed}
         onClick={() => setCollapsed(!collapsed)}

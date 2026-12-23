@@ -1,4 +1,4 @@
-/* Buttons and choices (chips, segmented). Hover/focus/pressed are a foreground-coloured layer drawn by ::before;
+/* Buttons and choices. Hover/focus/pressed are a foreground-coloured layer drawn by ::before;
    the 44px tap target is ::after. Buttons get the global :focus-visible ring (base.css); a choice's focus lands on its hidden radio, so the label draws the ring itself. */
 .btn,
 .choice {
@@ -56,12 +56,6 @@
   outline-offset: var(--border-2); /* shown in forced-colors mode */
 }
 
-.btn:disabled,
-.choice:has(input:disabled) {
-  opacity: var(--opacity-disabled);
-  pointer-events: none;
-}
-
 .btn {
   --fg: var(--primary);
   --bg: transparent;
@@ -80,26 +74,18 @@
   --bg: var(--primary-container);
 }
 
-.btn-outlined {
-  border-color: var(--outline);
-}
-
-.btn-text {
-  padding: 0 var(--space-3);
-}
-
 .choice {
   --fg: var(--on-secondary-container);
   --bg: var(--secondary-container);
 
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-full);
+  min-width: 0;
+  min-height: var(--control-sm);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
 }
 
-.choice-list-segmented .choice {
-  --bg: transparent;
-
-  border-radius: var(--radius-sm);
+.choice::after {
+  inset-block: calc((var(--control-sm) - var(--tap-target)) / 2 - var(--border-2));
 }
 
 .choice:has(input:checked) {

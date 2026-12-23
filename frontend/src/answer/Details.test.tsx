@@ -3,15 +3,11 @@ import { expect, it } from "vitest";
 import { Details } from "./Details.tsx";
 import { metadata, rec, selectors } from "../domain/testData.ts";
 
+const show = (area = rec(), onAbout = () => {}) =>
+  render(<Details area={area} selectors={selectors} metadata={metadata} onAbout={onAbout} />);
+
 it("details chart the citywide timing as a labelled picture, with days compared per day", () => {
-  render(
-    <Details
-      area={rec({ reports_12m: 41 })}
-      selectors={selectors}
-      metadata={metadata}
-      onAbout={() => {}}
-    />,
-  );
+  show(rec({ reports_12m: 41 }));
   expect(screen.queryByRole("button", { name: /Evening/ })).toBeNull(); // not selectors: the shares cannot change an area's rating
   expect(
     screen.getByRole("img", {
@@ -25,7 +21,7 @@ it("details chart the citywide timing as a labelled picture, with days compared 
 });
 
 it("the citywide label explains itself on tap", () => {
-  render(<Details area={rec()} selectors={selectors} metadata={metadata} onAbout={() => {}} />);
+  show();
   const tag = screen.getByRole("button", { name: "Citywide pattern" });
   expect(tag.getAttribute("aria-expanded")).toBe("false");
   expect(screen.queryByText(/same for every area/)).toBeNull();
@@ -38,28 +34,14 @@ it("the citywide label explains itself on tap", () => {
 
 it("details show the report count and a way to the About page", () => {
   let about = 0;
-  render(
-    <Details
-      area={rec({ reports_12m: 41 })}
-      selectors={selectors}
-      metadata={metadata}
-      onAbout={() => about++}
-    />,
-  );
+  show(rec({ reports_12m: 41 }), () => void about++);
   expect(screen.getByText("41")).toBeTruthy();
   fireEvent.click(screen.getByRole("link", { name: "About the data" }));
   expect(about).toBe(1);
 });
 
 it("the area's own numbers sit under their own heading, apart from the citywide charts", () => {
-  render(
-    <Details
-      area={rec({ reports_12m: 41 })}
-      selectors={selectors}
-      metadata={metadata}
-      onAbout={() => {}}
-    />,
-  );
+  show(rec({ reports_12m: 41 }));
   const own = screen.getByRole("heading", { name: "This area's data" });
   expect(own.parentElement?.textContent).toContain("41");
   expect(

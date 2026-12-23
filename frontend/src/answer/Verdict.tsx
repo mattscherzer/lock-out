@@ -60,7 +60,7 @@ export function Verdict({
       </div>
       <button
         type="button"
-        className="explain-trigger -mb-2 -ml-2 inline-flex min-h-tap-target cursor-pointer items-center gap-2 self-start rounded-full border-0 bg-transparent px-3 font-[inherit] font-semibold text-tertiary"
+        className="hover-tint -mb-2 -ml-2 inline-flex min-h-tap-target cursor-pointer items-center gap-2 self-start rounded-full border-0 bg-transparent px-3 font-[inherit] font-semibold text-tertiary"
         onClick={onExplain}
         aria-haspopup="dialog"
       >
