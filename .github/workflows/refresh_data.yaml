@@ -12,7 +12,7 @@ on:
         type: boolean
         default: false
 
-# main is protected, so the job opens a PR instead of pushing; pull-requests: write lets the default token do that (D-19)
+# main is protected, so the job opens a PR instead of pushing; pull-requests: write lets the default token do that
 permissions:
   contents: write
   pull-requests: write
@@ -56,7 +56,7 @@ jobs:
           # uv run python -m lockout.cli.build_lookup
 
       # Repeats the schema check from tests.yaml on purpose: PRs opened with the default token do not trigger other
-      # workflows, so the checks run here and block the PR on failure (D-19)
+      # workflows, so the checks run here and block the PR on failure
       - name: 7. Check the Lookup JSON Against the Schema
         run: uv run python -m lockout.cli.check_lookup
 

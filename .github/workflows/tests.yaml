@@ -28,7 +28,7 @@ jobs:
 
       - run: uv run pytest
 
-      # M5 (issue #63): the committed lookup file and the frontend copy must match the locked schema
+      # the committed lookup file and the frontend copy must match the locked schema
       - run: uv run python -m lockout.cli.check_lookup
 
   frontend:
@@ -47,7 +47,6 @@ jobs:
 
       - run: npm ci
 
-      # build runs the typecheck and the tokens.css drift check first
       - run: npm run build
 
       - run: npm test
