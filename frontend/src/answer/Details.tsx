@@ -28,7 +28,7 @@ export function Details({
   metadata: RatedMetadata;
   onAbout: () => void;
 }) {
-  const { reports_up_to: upTo, confidence_thresholds: thresholds } = metadata;
+  const { data_window: counted, confidence_thresholds: thresholds } = metadata;
   const [why, setWhy] = useState(false);
   const whyId = useId();
   return (
@@ -67,7 +67,7 @@ export function Details({
         <Eyebrow>{S.areaData}</Eyebrow>
         <div className="grid grid-cols-2 gap-2">
           <Tile big={area.reports_12m} text={S.reportsIn12(area.reports_12m)} />
-          <Tile big={longDate(upTo).replace(/ \d{4}$/, "")} text={S.dataUpTo(upTo.slice(0, 4))} />
+          <Tile big={longDate(counted.end)} text={S.lastDay} />
         </div>
         <Muted>{S.thresholds(thresholds.plenty_from, thresholds.limited_below)}</Muted>
       </div>

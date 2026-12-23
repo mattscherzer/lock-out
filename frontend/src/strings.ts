@@ -97,7 +97,7 @@ export const STRINGS = {
     perDay: "Average share of a week's thefts per day.",
     areaData: "This area's data",
     reportsIn12: (n: number) => `${n === 1 ? "report" : "reports"} in 12 months`,
-    dataUpTo: (year: string) => `Police data up to ${year}`,
+    lastDay: "last day counted",
     thresholds: (plenty: number, limited: number) =>
       `Plenty of data means ${plenty} or more reports in 12 months, some data ${limited} to ${plenty - 1}, limited data fewer than ${limited}.`,
     chart: (label: string, parts: string[]) => `${label}: ${parts.join(", ")}`,

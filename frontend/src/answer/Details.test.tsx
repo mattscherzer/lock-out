@@ -50,3 +50,9 @@ it("the area's own numbers sit under their own heading, apart from the citywide 
       .parentElement?.parentElement?.contains(own),
   ).toBe(false);
 });
+
+it("dates the report count by the last day counted, not the newest report in the file", () => {
+  show();
+  expect(screen.getByText("last day counted").parentElement?.textContent).toContain("10 Oct 2026");
+  expect(screen.queryByText(/24 Oct/)).toBeNull();
+});
